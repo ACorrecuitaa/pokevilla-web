@@ -1,4 +1,4 @@
-import { BuildingCatalogItem } from '../types/game';
+import type { BuildingCatalogItem } from '../types/game';
 
 export const BUILDING_CATALOG: BuildingCatalogItem[] = [
   {

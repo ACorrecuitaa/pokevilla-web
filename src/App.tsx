@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BUILDING_CATALOG, getCatalogItem } from './data/catalog';
-import { BuildingCatalogItem, GameState, PlacedBuilding } from './types/game';
+import type { BuildingCatalogItem, GameState, PlacedBuilding } from './types/game';
 
 const GRID_SIZE = 16;
 const TILE_W = 64;
