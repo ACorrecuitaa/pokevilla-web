@@ -12,12 +12,13 @@ import type { BuildingCatalogItem, GameState, PlacedBuilding } from './types/gam
 const GRID_SIZE = 16;
 const TILE_W = 64;
 const TILE_H = 32;
-const STORAGE_KEY = 'pokevilla_kanto_v1';
+const STORAGE_KEY = 'pokevilla_kanto_v2';
 
 const ICON_POKEBALL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png';
 const ICON_COIN = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/amulet-coin.png';
 const ICON_CANDY = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/rare-candy.png';
 const ICON_MAP = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/town-map.png';
+const ICON_JOURNAL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/vs-seeker.png';
 
 const PLATINUM_FRAME: React.CSSProperties = {
   background: '#f8f8f0',
@@ -26,6 +27,148 @@ const PLATINUM_FRAME: React.CSSProperties = {
   boxShadow: 'inset 0 0 0 3px #70a8d8, 0 4px 0 #102030',
   borderRadius: 6,
 };
+
+interface QuestDef {
+  id: string;
+  giver: string;
+  title: string;
+  dialog: string;
+  target: number;
+  rewardCoins: number;
+  rewardCandies: number;
+  getProgress: (state: GameState, stats: GameStats) => number;
+}
+
+interface GameStats {
+  totalCollections: number;
+  pokemonPets: number;
+}
+
+interface FloatingPopup {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  createdAt: number;
+}
+
+interface EmoteBubble {
+  charId: string;
+  emoji: string;
+  expiresAt: number;
+}
+
+const KANTO_QUESTS: QuestDef[] = [
+  {
+    id: 'q_first_collect',
+    giver: 'Enfermera Joy',
+    title: '¡Primeros Pokécuartos!',
+    dialog: '¡Bienvenido a PokéVilla! Toca el Centro Pokémon cuando tenga la moneda dorada encima para recaudar fondos.',
+    target: 2,
+    rewardCoins: 120,
+    rewardCandies: 1,
+    getProgress: (_s, stats) => stats.totalCollections,
+  },
+  {
+    id: 'q_oak_lab',
+    giver: 'Enfermera Joy',
+    title: 'Investigación en Kanto',
+    dialog: 'Necesitamos un lugar donde estudiar a los Pokémon. ¡Construye el Lab. del Prof. Oak!',
+    target: 1,
+    rewardCoins: 200,
+    rewardCandies: 2,
+    getProgress: (s) => s.buildings.filter((b) => b.catalogId === 'oak_lab').length,
+  },
+  {
+    id: 'q_pet_pokemon',
+    giver: 'Prof. Oak',
+    title: 'Vínculo con los Pokémon',
+    dialog: '¡Hola! Prueba a tocar a los personajes o Pokémon que pasean por la villa para saludarlos.',
+    target: 3,
+    rewardCoins: 150,
+    rewardCandies: 1,
+    getProgress: (_s, stats) => stats.pokemonPets,
+  },
+  {
+    id: 'q_starters',
+    giver: 'Prof. Oak',
+    title: 'Los 3 Iniciales de Kanto',
+    dialog: 'Construye el Claro de Bulbasaur, la Roca de Charmander y el Estanque de Squirtle para reunir al trío clásico.',
+    target: 3,
+    rewardCoins: 450,
+    rewardCandies: 4,
+    getProgress: (s) => {
+      const ids = new Set(s.buildings.map((b) => b.catalogId));
+      let count = 0;
+      if (ids.has('bulbasaur_garden')) count++;
+      if (ids.has('charmander_rock')) count++;
+      if (ids.has('squirtle_pond')) count++;
+      return count;
+    },
+  },
+  {
+    id: 'q_level_3',
+    giver: 'Prof. Oak',
+    title: 'Villa Próspera',
+    dialog: 'Sigue recaudando y construyendo hábitats hasta alcanzar el Nivel 3 de entrenador.',
+    target: 3,
+    rewardCoins: 500,
+    rewardCandies: 5,
+    getProgress: (s) => s.level,
+  },
+];
+
+// Sintetizador de efectos retro Pokémon con Web Audio API (sin archivos mp3)
+function playRetroSound(type: 'coin' | 'build' | 'pet' | 'levelup') {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    osc.type = 'square';
+
+    if (type === 'coin') {
+      osc.frequency.setValueAtTime(987.77, now); // Si5
+      osc.frequency.setValueAtTime(1318.51, now + 0.08); // Mi6
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    } else if (type === 'build') {
+      osc.frequency.setValueAtTime(330, now);
+      osc.frequency.setValueAtTime(440, now + 0.07);
+      osc.frequency.setValueAtTime(659.25, now + 0.14);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    } else if (type === 'pet') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.setValueAtTime(880, now + 0.06);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else if (type === 'levelup') {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, i) => {
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      });
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.start(now);
+      osc.stop(now + 0.45);
+    }
+  } catch {
+    // ignorar si el navegador bloquea audio antes de interacción
+  }
+}
 
 const INITIAL_STATE: GameState = {
   pokecuartos: 500,
@@ -79,8 +222,29 @@ export function App() {
     return INITIAL_STATE;
   });
 
+  const [stats, setStats] = useState<GameStats>(() => {
+    try {
+      const saved = localStorage.getItem(`${STORAGE_KEY}_stats`);
+      if (saved) return JSON.parse(saved) as GameStats;
+    } catch {
+      // ignorar
+    }
+    return { totalCollections: 0, pokemonPets: 0 };
+  });
+
+  const [completedQuests, setCompletedQuests] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(`${STORAGE_KEY}_quests`);
+      if (saved) return JSON.parse(saved) as string[];
+    } catch {
+      // ignorar
+    }
+    return [];
+  });
+
   const [selectedToBuild, setSelectedToBuild] = useState<BuildingCatalogItem | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
+  const [questOpen, setQuestOpen] = useState(false);
   const [hoverTile, setHoverTile] = useState<{ gx: number; gy: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -88,6 +252,8 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cameraRef = useRef({ x: 0, y: 120, zoom: 1.25 });
   const dragRef = useRef({ dragging: false, moved: false, startX: 0, startY: 0, camX: 0, camY: 0 });
+  const popupsRef = useRef<FloatingPopup[]>([]);
+  const emotesRef = useRef<EmoteBubble[]>([]);
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
 
@@ -96,13 +262,26 @@ export function App() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 2600);
   };
 
+  const addFloatingPopup = (worldX: number, worldY: number, text: string, color = '#facc15') => {
+    popupsRef.current.push({
+      id: Date.now() + Math.random(),
+      x: worldX,
+      y: worldY,
+      text,
+      color,
+      createdAt: Date.now(),
+    });
+  };
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
+      localStorage.setItem(`${STORAGE_KEY}_stats`, JSON.stringify(stats));
+      localStorage.setItem(`${STORAGE_KEY}_quests`, JSON.stringify(completedQuests));
     } catch {
       // ignorar
     }
-  }, [gameState]);
+  }, [gameState, stats, completedQuests]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -144,7 +323,8 @@ export function App() {
     return true;
   };
 
-  const handleTileAction = (gx: number, gy: number) => {
+  const handleWorldClick = (worldX: number, worldY: number, gx: number, gy: number) => {
+    // 1. Modo construcción
     if (selectedToBuild) {
       if (!isAreaFree(gx, gy, selectedToBuild.width, selectedToBuild.height, gameState.buildings)) {
         showToast('¡No puedes construir aquí!');
@@ -159,6 +339,10 @@ export function App() {
         showToast('¡No tienes suficientes Caramelos Raros!');
         return;
       }
+
+      playRetroSound('build');
+      const pos = gridToIso(gx + selectedToBuild.width / 2, gy + selectedToBuild.height / 2);
+      addFloatingPopup(pos.x, pos.y - 24, `¡${selectedToBuild.name}!`, '#38bdf8');
 
       const newBuilding: PlacedBuilding = {
         uid: `${selectedToBuild.id}-${Date.now()}`,
@@ -201,6 +385,35 @@ export function App() {
       return;
     }
 
+    // 2. Comprobar si el jugador tocó a un Pokémon o personaje (para saludarlo)
+    const clickedChar = gameState.characters.find((char) => {
+      const cPos = gridToIso(char.x, char.y);
+      return Math.hypot(worldX - cPos.x, worldY - (cPos.y - 18)) < 26;
+    });
+
+    if (clickedChar) {
+      playRetroSound('pet');
+      const emojis = ['❤️', '⚡', '🎵', '✨', '😊'];
+      const chosen = emojis[Math.floor(Math.random() * emojis.length)];
+      emotesRef.current = [
+        ...emotesRef.current.filter((e) => e.charId !== clickedChar.id),
+        { charId: clickedChar.id, emoji: chosen, expiresAt: Date.now() + 1800 },
+      ];
+      const cPos = gridToIso(clickedChar.x, clickedChar.y);
+      addFloatingPopup(cPos.x, cPos.y - 45, '+5 ₽', '#86efac');
+      setStats((prev) => ({ ...prev, pokemonPets: prev.pokemonPets + 1 }));
+      setGameState((prev) => ({
+        ...prev,
+        pokecuartos: prev.pokecuartos + 5,
+        characters: prev.characters.map((c) =>
+          c.id === clickedChar.id ? { ...c, targetX: c.x, targetY: c.y } : c
+        ),
+      }));
+      showToast(`¡${clickedChar.name} está feliz! (+5 ₽)`);
+      return;
+    }
+
+    // 3. Recaudación al hacer clic sobre un edificio construido
     const clickedBuilding = gameState.buildings.find((b) => {
       const item = getCatalogItem(b.catalogId);
       if (!item) return false;
@@ -212,13 +425,19 @@ export function App() {
       if (!item) return;
       const elapsedSec = (Date.now() - clickedBuilding.lastCollectedAt) / 1000;
       if (elapsedSec >= item.cycleSeconds) {
+        const bPos = gridToIso(clickedBuilding.gridX + item.width / 2, clickedBuilding.gridY + item.height / 2);
+        addFloatingPopup(bPos.x, bPos.y - 34, `+${item.incomeAmount} ₽ · +${item.incomeXp} EXP`, '#fef08a');
+        setStats((prev) => ({ ...prev, totalCollections: prev.totalCollections + 1 }));
+
         setGameState((prev) => {
           const nextXp = prev.xp + item.incomeXp;
           const xpForNext = prev.level * 100;
           const leveledUp = nextXp >= xpForNext;
           if (leveledUp) {
+            playRetroSound('levelup');
             showToast(`¡Subiste al Nivel ${prev.level + 1}! +1 Caramelo Raro`);
           } else {
+            playRetroSound('coin');
             showToast(`+${item.incomeAmount} Pokécuartos · +${item.incomeXp} EXP`);
           }
           return {
@@ -239,6 +458,22 @@ export function App() {
     }
   };
 
+  const activeQuest = KANTO_QUESTS.find((q) => !completedQuests.includes(q.id)) ?? null;
+  const activeQuestProgress = activeQuest ? Math.min(activeQuest.target, activeQuest.getProgress(gameState, stats)) : 0;
+  const isQuestReady = activeQuest !== null && activeQuestProgress >= activeQuest.target;
+
+  const claimActiveQuest = () => {
+    if (!activeQuest || !isQuestReady) return;
+    playRetroSound('levelup');
+    setCompletedQuests((prev) => [...prev, activeQuest.id]);
+    setGameState((prev) => ({
+      ...prev,
+      pokecuartos: prev.pokecuartos + activeQuest.rewardCoins,
+      rareCandies: prev.rareCandies + activeQuest.rewardCandies,
+    }));
+    showToast(`¡Misión completada! +${activeQuest.rewardCoins} ₽ y +${activeQuest.rewardCandies} Caramelos`);
+  };
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -255,7 +490,6 @@ export function App() {
 
       ctx.imageSmoothingEnabled = true;
 
-      // Cielo estilo anime Pokémon
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
       skyGrad.addColorStop(0, '#38bdf8');
       skyGrad.addColorStop(0.55, '#7dd3fc');
@@ -268,7 +502,6 @@ export function App() {
       ctx.scale(cam.zoom, cam.zoom);
       ctx.imageSmoothingEnabled = true;
 
-      // Relieve 3D de tierra bajo la isla
       const cornerRight = gridToIso(GRID_SIZE, 0);
       const cornerBottom = gridToIso(GRID_SIZE, GRID_SIZE);
       const cornerLeft = gridToIso(0, GRID_SIZE);
@@ -365,6 +598,9 @@ export function App() {
 
       renderList.sort((a, b) => a.depth - b.depth);
 
+      // Limpiar bocadillos expirados
+      emotesRef.current = emotesRef.current.filter((e) => e.expiresAt > currentTime);
+
       for (const entry of renderList) {
         if (entry.kind === 'tree') {
           drawPineTree(ctx, entry.x, entry.y);
@@ -391,7 +627,39 @@ export function App() {
         } else if (entry.kind === 'character') {
           const pos = gridToIso(entry.char.x, entry.char.y);
           drawCharacterSprite(ctx, entry.char, pos, currentTime);
+
+          // Dibujar bocadillo de emoción si el jugador acaba de saludar al Pokémon
+          const emote = emotesRef.current.find((e) => e.charId === entry.char.id);
+          if (emote) {
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#183048';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.roundRect(pos.x - 14, pos.y - 84, 28, 22, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = '13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(emote.emoji, pos.x, pos.y - 69);
+          }
         }
+      }
+
+      // Renderizar números flotantes animados (+45 ₽, +5 ₽, etc.)
+      popupsRef.current = popupsRef.current.filter((p) => currentTime - p.createdAt < 1100);
+      for (const p of popupsRef.current) {
+        const progress = (currentTime - p.createdAt) / 1100;
+        const py = p.y - progress * 34;
+        ctx.save();
+        ctx.globalAlpha = 1 - progress;
+        ctx.font = '900 13px monospace';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#183048';
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(p.text, p.x, py);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, py);
+        ctx.restore();
       }
 
       ctx.restore();
@@ -402,13 +670,13 @@ export function App() {
     return () => cancelAnimationFrame(animId);
   }, [selectedToBuild, hoverTile]);
 
-  const screenToGrid = (clientX: number, clientY: number) => {
+  const screenToWorld = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
     const rect = canvas ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth };
     const cam = cameraRef.current;
     const worldX = (clientX - rect.left - rect.width / 2 - cam.x) / cam.zoom;
     const worldY = (clientY - rect.top - cam.y) / cam.zoom;
-    return isoToGrid(worldX, worldY);
+    return { worldX, worldY, ...isoToGrid(worldX, worldY) };
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -423,9 +691,9 @@ export function App() {
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const grid = screenToGrid(e.clientX, e.clientY);
-    if (grid.gx >= 0 && grid.gx < GRID_SIZE && grid.gy >= 0 && grid.gy < GRID_SIZE) {
-      setHoverTile(grid);
+    const pos = screenToWorld(e.clientX, e.clientY);
+    if (pos.gx >= 0 && pos.gx < GRID_SIZE && pos.gy >= 0 && pos.gy < GRID_SIZE) {
+      setHoverTile({ gx: pos.gx, gy: pos.gy });
     } else {
       setHoverTile(null);
     }
@@ -442,8 +710,8 @@ export function App() {
     const wasClick = !dragRef.current.moved;
     dragRef.current.dragging = false;
     if (wasClick) {
-      const grid = screenToGrid(e.clientX, e.clientY);
-      handleTileAction(grid.gx, grid.gy);
+      const pos = screenToWorld(e.clientX, e.clientY);
+      handleWorldClick(pos.worldX, pos.worldY, pos.gx, pos.gy);
     }
   };
 
@@ -468,7 +736,7 @@ export function App() {
         style={{ display: 'block', cursor: selectedToBuild ? 'crosshair' : 'grab', touchAction: 'none' }}
       />
 
-      {/* HUD Superior estilo Pokémon (Marco doble crema / azul marino) */}
+      {/* HUD Superior estilo Pokémon */}
       <div style={{
         position: 'absolute', top: 12, left: 12, right: 12,
         display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none', gap: 10, flexWrap: 'wrap'
@@ -511,7 +779,7 @@ export function App() {
         )}
       </div>
 
-      {/* Cuadro de diálogo estilo Pokémon */}
+      {/* Cuadro de diálogo flotante */}
       {toast && (
         <div style={{
           position: 'absolute', top: 72, left: '50%', transform: 'translateX(-50%)',
@@ -542,10 +810,71 @@ export function App() {
         </div>
       )}
 
-      {/* Botón Mochila / Construir */}
+      {/* Botón Misiones abajo a la izquierda */}
+      <div style={{ position: 'absolute', bottom: 14, left: 14 }}>
+        <button
+          onClick={() => {
+            setQuestOpen((o) => !o);
+            setShopOpen(false);
+          }}
+          style={{
+            ...PLATINUM_FRAME,
+            background: isQuestReady ? '#fef08a' : questOpen ? '#e0f2fe' : '#f8f8f0',
+            padding: '10px 16px', fontSize: 14, fontWeight: 900, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'monospace'
+          }}
+        >
+          <img src={ICON_JOURNAL} alt="" width={24} height={24} />
+          <span>{isQuestReady ? '¡MISIÓN LISTA!' : 'MISIONES'}</span>
+        </button>
+      </div>
+
+      {/* Panel de Misión estilo diálogo Pokémon */}
+      {questOpen && (
+        <div style={{
+          position: 'absolute', bottom: 76, left: 14, maxWidth: 420,
+          ...PLATINUM_FRAME,
+          padding: 16
+        }}>
+          {activeQuest ? (
+            <>
+              <div style={{ fontWeight: 900, fontSize: 14, color: '#c82038', marginBottom: 4 }}>
+                ▶ {activeQuest.giver}: {activeQuest.title}
+              </div>
+              <div style={{ fontSize: 12, color: '#183048', lineHeight: 1.4, marginBottom: 10 }}>
+                “{activeQuest.dialog}”
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800 }}>
+                <span>Progreso: {activeQuestProgress} / {activeQuest.target}</span>
+                <span>Recompensa: {activeQuest.rewardCoins} ₽ + {activeQuest.rewardCandies} 🍬</span>
+              </div>
+              {isQuestReady && (
+                <button
+                  onClick={claimActiveQuest}
+                  style={{
+                    marginTop: 10, width: '100%', padding: '8px', borderRadius: 4, border: '2px solid #183048',
+                    background: '#48b868', color: '#ffffff', fontWeight: 900, cursor: 'pointer', fontFamily: 'monospace'
+                  }}
+                >
+                  ▶ RECLAMAR RECOMPENSA
+                </button>
+              )}
+            </>
+          ) : (
+            <div style={{ fontWeight: 800, fontSize: 13 }}>
+              ▶ ¡Has completado todas las misiones iniciales de Kanto! Sigue ampliando tu villa.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Botón Construir abajo a la derecha */}
       <div style={{ position: 'absolute', bottom: 14, right: 14 }}>
         <button
-          onClick={() => setShopOpen((o) => !o)}
+          onClick={() => {
+            setShopOpen((o) => !o);
+            setQuestOpen(false);
+          }}
           style={{
             ...PLATINUM_FRAME,
             background: shopOpen ? '#ffe8e8' : '#f8f8f0',
