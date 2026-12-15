@@ -12,7 +12,21 @@ import type { BuildingCatalogItem, GameState, PlacedBuilding } from './types/gam
 const GRID_SIZE = 16;
 const TILE_W = 64;
 const TILE_H = 32;
-const STORAGE_KEY = 'pokevilla_save_v1';
+const STORAGE_KEY = 'pokevilla_kanto_v1';
+
+const ICON_POKEBALL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png';
+const ICON_COIN = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/amulet-coin.png';
+const ICON_CANDY = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/rare-candy.png';
+const ICON_MAP = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/town-map.png';
+
+const PLATINUM_FRAME: React.CSSProperties = {
+  background: '#f8f8f0',
+  color: '#183048',
+  border: '3px solid #183048',
+  boxShadow: 'inset 0 0 0 3px #70a8d8, 0 4px 0 #102030',
+  borderRadius: 6,
+  imageRendering: 'pixelated',
+};
 
 const INITIAL_STATE: GameState = {
   pokecuartos: 500,
@@ -61,7 +75,7 @@ export function App() {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) return JSON.parse(saved) as GameState;
     } catch {
-      // ignorar errores de lectura
+      // ignorar
     }
     return INITIAL_STATE;
   });
@@ -83,7 +97,6 @@ export function App() {
     setTimeout(() => setToast((prev) => (prev === msg ? null : prev)), 2600);
   };
 
-  // Guardado automático
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
@@ -92,7 +105,6 @@ export function App() {
     }
   }, [gameState]);
 
-  // Reloj de producción y movimiento de personajes
   useEffect(() => {
     const interval = setInterval(() => {
       setNow(Date.now());
@@ -134,19 +146,18 @@ export function App() {
   };
 
   const handleTileAction = (gx: number, gy: number) => {
-    // Modo construcción
     if (selectedToBuild) {
       if (!isAreaFree(gx, gy, selectedToBuild.width, selectedToBuild.height, gameState.buildings)) {
-        showToast('¡Espacio ocupado o demasiado cerca del bosque!');
+        showToast('¡No puedes construir aquí!');
         return;
       }
       if (gameState.pokecuartos < selectedToBuild.costPokecuartos) {
-        showToast('No tienes suficientes Pokécuartos');
+        showToast('¡No tienes suficientes Pokécuartos!');
         return;
       }
       const candyCost = selectedToBuild.costRareCandies ?? 0;
       if (gameState.rareCandies < candyCost) {
-        showToast('No tienes suficientes Caramelos Raros');
+        showToast('¡No tienes suficientes Caramelos Raros!');
         return;
       }
 
@@ -174,7 +185,7 @@ export function App() {
             spriteColor: selectedToBuild.unlocksCharacter.spriteColor,
             accentColor: selectedToBuild.unlocksCharacter.accentColor,
           });
-          showToast(`¡${selectedToBuild.unlocksCharacter.name} se ha unido a PokéVilla!`);
+          showToast(`¡${selectedToBuild.unlocksCharacter.name} apareció en Kanto!`);
         } else {
           showToast(`¡${selectedToBuild.name} construido!`);
         }
@@ -191,7 +202,6 @@ export function App() {
       return;
     }
 
-    // Modo recaudación al hacer clic sobre un edificio construido
     const clickedBuilding = gameState.buildings.find((b) => {
       const item = getCatalogItem(b.catalogId);
       if (!item) return false;
@@ -210,7 +220,7 @@ export function App() {
           if (leveledUp) {
             showToast(`¡Subiste al Nivel ${prev.level + 1}! +1 Caramelo Raro`);
           } else {
-            showToast(`+${item.incomeAmount} Pokécuartos · +${item.incomeXp} XP`);
+            showToast(`+${item.incomeAmount} Pokécuartos · +${item.incomeXp} EXP`);
           }
           return {
             ...prev,
@@ -230,7 +240,6 @@ export function App() {
     }
   };
 
-  // Renderizado del Canvas Isométrico 100% Pixel-Art
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -247,12 +256,8 @@ export function App() {
 
       ctx.imageSmoothingEnabled = false;
 
-      // Fondo degradado cielo / bosque lejano
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-      skyGrad.addColorStop(0, '#1e3a5f');
-      skyGrad.addColorStop(0.45, '#38bdf8');
-      skyGrad.addColorStop(1, '#14532d');
-      ctx.fillStyle = skyGrad;
+      // Cielo estilo Nintendo DS
+      ctx.fillStyle = '#60a8e0';
       ctx.fillRect(0, 0, width, height);
 
       ctx.save();
@@ -260,30 +265,6 @@ export function App() {
       ctx.scale(cam.zoom, cam.zoom);
       ctx.imageSmoothingEnabled = false;
 
-      // Base de tierra bajo la isla isométrica (relieve 3D del terreno)
-      const cornerRight = gridToIso(GRID_SIZE, 0);
-      const cornerBottom = gridToIso(GRID_SIZE, GRID_SIZE);
-      const cornerLeft = gridToIso(0, GRID_SIZE);
-
-      ctx.beginPath();
-      ctx.moveTo(cornerLeft.x, cornerLeft.y);
-      ctx.lineTo(cornerBottom.x, cornerBottom.y);
-      ctx.lineTo(cornerBottom.x, cornerBottom.y + 18);
-      ctx.lineTo(cornerLeft.x, cornerLeft.y + 18);
-      ctx.closePath();
-      ctx.fillStyle = '#92400e';
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(cornerBottom.x, cornerBottom.y);
-      ctx.lineTo(cornerRight.x, cornerRight.y);
-      ctx.lineTo(cornerRight.x, cornerRight.y + 18);
-      ctx.lineTo(cornerBottom.x, cornerBottom.y + 18);
-      ctx.closePath();
-      ctx.fillStyle = '#78350f';
-      ctx.fill();
-
-      // Dibujar cuadrícula de terreno con sprites pixel-art
       for (let gx = 0; gx < GRID_SIZE; gx++) {
         for (let gy = 0; gy < GRID_SIZE; gy++) {
           const pos = gridToIso(gx, gy);
@@ -292,7 +273,6 @@ export function App() {
         }
       }
 
-      // Previsualización de construcción
       if (selectedToBuild && hoverTile) {
         const valid = isAreaFree(
           hoverTile.gx,
@@ -310,13 +290,12 @@ export function App() {
             ctx.lineTo(pos.x, pos.y + TILE_H);
             ctx.lineTo(pos.x - TILE_W / 2, pos.y + TILE_H / 2);
             ctx.closePath();
-            ctx.fillStyle = valid ? 'rgba(59, 130, 246, 0.55)' : 'rgba(239, 68, 68, 0.6)';
+            ctx.fillStyle = valid ? 'rgba(56, 189, 248, 0.5)' : 'rgba(239, 68, 68, 0.55)';
             ctx.fill();
           }
         }
       }
 
-      // Lista unificada de elementos con profundidad (árboles del perímetro + edificios + personajes)
       type Renderable =
         | { kind: 'tree'; depth: number; x: number; y: number }
         | { kind: 'building'; depth: number; building: PlacedBuilding }
@@ -324,7 +303,6 @@ export function App() {
 
       const renderList: Renderable[] = [];
 
-      // Pinos en el borde exterior del mapa (dejando paso en los caminos)
       for (let i = 0; i < GRID_SIZE; i++) {
         if (i !== 5) {
           const pTop = gridToIso(i + 0.5, 0.5);
@@ -376,13 +354,11 @@ export function App() {
 
           drawDetailedBuilding(ctx, item, top, right, bottom, left, currentTime);
 
-          // Moneda sprite 100% pixel-art si está listo para recaudar
           const ready = (currentTime - b.lastCollectedAt) / 1000 >= item.cycleSeconds;
           if (ready) {
-            const wallHeight = item.category === 'habitat' ? 14 : 44;
             const bounce = Math.round(Math.sin(currentTime / 200) * 3);
             const centerX = (top.x + bottom.x) / 2;
-            const centerY = top.y - wallHeight - 10 + bounce;
+            const centerY = top.y - 24 + bounce;
             drawPixelCoinBadge(ctx, centerX, centerY);
           }
         } else if (entry.kind === 'character') {
@@ -455,7 +431,7 @@ export function App() {
   }).length;
 
   return (
-    <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative', fontFamily: 'monospace, system-ui, sans-serif', userSelect: 'none' }}>
+    <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative', fontFamily: 'monospace', userSelect: 'none' }}>
       <canvas
         ref={canvasRef}
         onPointerDown={handlePointerDown}
@@ -465,83 +441,102 @@ export function App() {
         style={{ display: 'block', imageRendering: 'pixelated', cursor: selectedToBuild ? 'crosshair' : 'grab', touchAction: 'none' }}
       />
 
-      {/* HUD Superior */}
+      {/* HUD Superior estilo Pokémon Platino (Marco doble crema / azul marino) */}
       <div style={{
-        position: 'absolute', top: 14, left: 14, right: 14,
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none', gap: 8, flexWrap: 'wrap'
+        position: 'absolute', top: 12, left: 12, right: 12,
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none', gap: 10, flexWrap: 'wrap'
       }}>
         <div style={{
-          background: 'rgba(15, 23, 42, 0.92)', color: '#fff', padding: '10px 16px',
-          borderRadius: 8, display: 'flex', gap: 16, alignItems: 'center', boxShadow: '0 4px 0 #090d16',
-          border: '3px solid #facc15', pointerEvents: 'auto'
+          ...PLATINUM_FRAME,
+          padding: '8px 16px',
+          display: 'flex', gap: 18, alignItems: 'center', pointerEvents: 'auto', fontSize: 13, fontWeight: 700
         }}>
-          <div style={{ fontWeight: 800, fontSize: 16, color: '#facc15' }}>PokéVilla</div>
-          <div>⭐ Nv. <strong>{gameState.level}</strong> ({gameState.xp}/{gameState.level * 100} XP)</div>
-          <div>🟡 <strong>{gameState.pokecuartos}</strong> Pokécuartos</div>
-          <div>🍬 <strong>{gameState.rareCandies}</strong> Caramelos Raros</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#c82038', fontWeight: 900, fontSize: 15 }}>
+            <img src={ICON_POKEBALL} alt="" width={22} height={22} />
+            <span>KANTO · NV.{gameState.level}</span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ color: '#2878c8' }}>EXP</span>
+            <span>{gameState.xp}/{gameState.level * 100}</span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <img src={ICON_COIN} alt="" width={22} height={22} />
+            <span>{gameState.pokecuartos} ₽</span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <img src={ICON_CANDY} alt="" width={22} height={22} />
+            <span>{gameState.rareCandies}</span>
+          </div>
         </div>
 
         {readyCount > 0 && (
           <div style={{
-            background: '#facc15', color: '#422006', fontWeight: 800, padding: '8px 14px',
-            borderRadius: 8, border: '3px solid #713f12', boxShadow: '0 4px 0 #422006'
+            ...PLATINUM_FRAME,
+            background: '#fff8d8',
+            padding: '8px 14px', fontWeight: 800, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6
           }}>
-            ¡{readyCount} {readyCount === 1 ? 'edificio listo' : 'edificios listos'} para cobrar!
+            <img src={ICON_COIN} alt="" width={20} height={20} />
+            <span>¡{readyCount} {readyCount === 1 ? 'listo' : 'listos'}!</span>
           </div>
         )}
       </div>
 
-      {/* Aviso flotante */}
+      {/* Cuadro de diálogo estilo Pokémon Platino */}
       {toast && (
         <div style={{
-          position: 'absolute', top: 76, left: '50%', transform: 'translateX(-50%)',
-          background: '#1e293b', color: '#f8fafc', padding: '8px 18px', borderRadius: 8,
-          fontWeight: 700, fontSize: 14, boxShadow: '0 4px 0 #090d16', border: '2px solid #94a3b8'
+          position: 'absolute', top: 72, left: '50%', transform: 'translateX(-50%)',
+          ...PLATINUM_FRAME,
+          padding: '8px 20px', fontWeight: 800, fontSize: 13
         }}>
-          {toast}
+          ▶ {toast}
         </div>
       )}
 
-      {/* Barra de modo colocación */}
+      {/* Aviso de colocación */}
       {selectedToBuild && (
         <div style={{
-          position: 'absolute', bottom: 90, left: '50%', transform: 'translateX(-50%)',
-          background: '#0f172a', color: '#fff', padding: '10px 18px', borderRadius: 8,
-          display: 'flex', gap: 12, alignItems: 'center', border: '3px solid #38bdf8'
+          position: 'absolute', bottom: 86, left: '50%', transform: 'translateX(-50%)',
+          ...PLATINUM_FRAME,
+          padding: '8px 16px', display: 'flex', gap: 12, alignItems: 'center', fontSize: 13
         }}>
-          <span>Haz clic en el césped para colocar: <strong>{selectedToBuild.name}</strong></span>
+          <span>▶ Colocar: <strong>{selectedToBuild.name}</strong></span>
           <button
             onClick={() => setSelectedToBuild(null)}
-            style={{ background: '#ef4444', color: '#fff', border: '2px solid #fff', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontWeight: 700 }}
+            style={{
+              background: '#d83040', color: '#fff', border: '2px solid #183048',
+              borderRadius: 4, padding: '4px 10px', cursor: 'pointer', fontWeight: 800, fontFamily: 'monospace'
+            }}
           >
-            Cancelar
+            SALIR
           </button>
         </div>
       )}
 
-      {/* Menú inferior estilo Tapped Out */}
-      <div style={{
-        position: 'absolute', bottom: 16, right: 16, display: 'flex', gap: 10
-      }}>
+      {/* Botón Mochila / Construir estilo DS */}
+      <div style={{ position: 'absolute', bottom: 14, right: 14 }}>
         <button
           onClick={() => setShopOpen((o) => !o)}
           style={{
-            background: '#ef4444', color: '#fff', border: '3px solid #fff', borderRadius: 10,
-            padding: '12px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer',
-            boxShadow: '0 4px 0 #7f1d1d'
+            ...PLATINUM_FRAME,
+            background: shopOpen ? '#ffe8e8' : '#f8f8f0',
+            padding: '10px 18px', fontSize: 14, fontWeight: 900, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'monospace'
           }}
         >
-          {shopOpen ? 'Cerrar Tienda' : '🏗️ Construir'}
+          <img src={ICON_MAP} alt="" width={24} height={24} />
+          <span>{shopOpen ? 'CERRAR MENÚ' : 'CONSTRUIR'}</span>
         </button>
       </div>
 
-      {/* Panel de Tienda */}
+      {/* Menú de Tienda estilo Pokémon Platino */}
       {shopOpen && (
         <div style={{
-          position: 'absolute', bottom: 82, left: 16, right: 16,
-          background: 'rgba(15, 23, 42, 0.96)', borderRadius: 10, padding: 16,
-          border: '3px solid #38bdf8', display: 'flex', gap: 12, overflowX: 'auto',
-          boxShadow: '0 6px 0 #090d16'
+          position: 'absolute', bottom: 76, left: 14, right: 14,
+          ...PLATINUM_FRAME,
+          padding: 14, display: 'flex', gap: 12, overflowX: 'auto'
         }}>
           {BUILDING_CATALOG.map((item) => {
             const canAfford =
@@ -551,16 +546,16 @@ export function App() {
               <div
                 key={item.id}
                 style={{
-                  minWidth: 210, background: '#1e293b', borderRadius: 8, padding: 12,
-                  color: '#f8fafc', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                  border: '2px solid #475569'
+                  minWidth: 215, background: '#eef4f8', borderRadius: 4, padding: 10,
+                  color: '#183048', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+                  border: '2px solid #70a8d8'
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: 15, color: '#facc15' }}>{item.name}</div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1', margin: '4px 0 8px' }}>{item.description}</div>
-                  <div style={{ fontSize: 12, color: '#86efac' }}>
-                    Produce: +{item.incomeAmount} ₽ cada {item.cycleSeconds}s
+                  <div style={{ fontWeight: 900, fontSize: 14, color: '#183048' }}>▶ {item.name}</div>
+                  <div style={{ fontSize: 11, color: '#385068', margin: '4px 0 8px' }}>{item.description}</div>
+                  <div style={{ fontSize: 11, color: '#187838', fontWeight: 700 }}>
+                    +{item.incomeAmount} ₽ / {item.cycleSeconds}s
                   </div>
                 </div>
                 <button
@@ -570,13 +565,19 @@ export function App() {
                     setShopOpen(false);
                   }}
                   style={{
-                    marginTop: 10, padding: '8px 12px', borderRadius: 6, border: '2px solid #0f172a',
-                    background: canAfford ? '#22c55e' : '#475569', color: '#fff',
-                    fontWeight: 800, cursor: canAfford ? 'pointer' : 'not-allowed'
+                    marginTop: 8, padding: '6px 10px', borderRadius: 4, border: '2px solid #183048',
+                    background: canAfford ? '#48b868' : '#b8c4d0', color: canAfford ? '#ffffff' : '#586878',
+                    fontWeight: 900, cursor: canAfford ? 'pointer' : 'not-allowed', fontFamily: 'monospace',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4
                   }}
                 >
-                  Comprar: {item.costPokecuartos} ₽
-                  {item.costRareCandies ? ` + ${item.costRareCandies} 🍬` : ''}
+                  <span>{item.costPokecuartos} ₽</span>
+                  {item.costRareCandies ? (
+                    <>
+                      <span>+ {item.costRareCandies}</span>
+                      <img src={ICON_CANDY} alt="" width={16} height={16} />
+                    </>
+                  ) : null}
                 </button>
               </div>
             );
