@@ -12,13 +12,14 @@ import type { BuildingCatalogItem, GameState, PlacedBuilding } from './types/gam
 const GRID_SIZE = 16;
 const TILE_W = 64;
 const TILE_H = 32;
-const STORAGE_KEY = 'pokevilla_kanto_v2';
+const STORAGE_KEY = 'pokevilla_kanto_v3';
 
 const ICON_POKEBALL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-ball.png';
 const ICON_COIN = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/amulet-coin.png';
 const ICON_CANDY = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/rare-candy.png';
 const ICON_MAP = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/town-map.png';
 const ICON_JOURNAL = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/vs-seeker.png';
+const ICON_POKEDEX = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/poke-radar.png';
 
 const PLATINUM_FRAME: React.CSSProperties = {
   background: '#f8f8f0',
@@ -28,11 +29,122 @@ const PLATINUM_FRAME: React.CSSProperties = {
   borderRadius: 6,
 };
 
+interface CharacterMeta {
+  id: string;
+  name: string;
+  familyId: string;
+  title: string;
+  quote: string;
+  unlockHint: string;
+  avatarUrl: string;
+}
+
+interface CharacterFamily {
+  id: string;
+  name: string;
+  rewardCoins: number;
+  memberIds: string[];
+}
+
+const CHARACTER_FAMILIES: CharacterFamily[] = [
+  {
+    id: 'pioneros_kanto',
+    name: 'Pioneros de Kanto',
+    rewardCoins: 300,
+    memberIds: ['nurse_joy', 'prof_oak'],
+  },
+  {
+    id: 'iniciales_paleta',
+    name: 'Trío de Pueblo Paleta',
+    rewardCoins: 500,
+    memberIds: ['bulbasaur', 'charmander', 'squirtle'],
+  },
+  {
+    id: 'iconos_ruta',
+    name: 'Iconos de Kanto',
+    rewardCoins: 450,
+    memberIds: ['pikachu', 'snorlax'],
+  },
+];
+
+const CHARACTER_DEX: Record<string, CharacterMeta> = {
+  nurse_joy: {
+    id: 'nurse_joy',
+    name: 'Enfermera Joy',
+    familyId: 'pioneros_kanto',
+    title: 'Guardiana de la Salud Pokémon',
+    quote: '“¡Esperamos volver a verte pronto en el Centro Pokémon!”',
+    unlockHint: 'Construye un Centro Pokémon',
+    avatarUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/potion.png',
+  },
+  prof_oak: {
+    id: 'prof_oak',
+    name: 'Prof. Oak',
+    familyId: 'pioneros_kanto',
+    title: 'Eminencia Pokémon de Pueblo Paleta',
+    quote: '“¡Cada Pokémon guarda un misterio esperando ser descubierto!”',
+    unlockHint: 'Construye el Lab. del Prof. Oak',
+    avatarUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/oaks-parcel.png',
+  },
+  bulbasaur: {
+    id: 'bulbasaur',
+    name: 'Bulbasaur',
+    familyId: 'iniciales_paleta',
+    title: 'N.º 001 · Pokémon Semilla',
+    quote: '“¡Bulba-saur! Absorbe la luz del sol para revitalizar la pradera.”',
+    unlockHint: 'Construye el Claro de Bulbasaur',
+    avatarUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/1.png',
+  },
+  charmander: {
+    id: 'charmander',
+    name: 'Charmander',
+    familyId: 'iniciales_paleta',
+    title: 'N.º 004 · Pokémon Lagartija',
+    quote: '“¡Char-mander! La llama de su cola ilumina las noches de Kanto.”',
+    unlockHint: 'Construye la Roca de Charmander',
+    avatarUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/4.png',
+  },
+  squirtle: {
+    id: 'squirtle',
+    name: 'Squirtle',
+    familyId: 'iniciales_paleta',
+    title: 'N.º 007 · Pokémon Tortuguita',
+    quote: '“¡Squirtle-squirt! Patrulla los estanques con gafas de sol invisibles.”',
+    unlockHint: 'Construye el Estanque de Squirtle',
+    avatarUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/7.png',
+  },
+  pikachu: {
+    id: 'pikachu',
+    name: 'Pikachu',
+    familyId: 'iconos_ruta',
+    title: 'N.º 025 · Pokémon Ratón Eléctrico',
+    quote: '“¡Pika-pi! Siempre recargando energía entre las bayas del bosque.”',
+    unlockHint: 'Construye el Bosque de Pikachu',
+    avatarUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png',
+  },
+  snorlax: {
+    id: 'snorlax',
+    name: 'Snorlax',
+    familyId: 'iconos_ruta',
+    title: 'N.º 143 · Pokémon Dormilón',
+    quote: '“Zzz... Solo se despierta si huele comida a tres rutas de distancia.”',
+    unlockHint: 'Construye la Siesta de Snorlax',
+    avatarUrl: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/143.png',
+  },
+};
+
+interface DialogLine {
+  speakerId: string;
+  speakerName: string;
+  text: string;
+}
+
 interface QuestDef {
   id: string;
-  giver: string;
+  chapter: string;
   title: string;
-  dialog: string;
+  script: DialogLine[];
+  objectiveText: string;
   target: number;
   rewardCoins: number;
   rewardCandies: number;
@@ -55,72 +167,139 @@ interface FloatingPopup {
 
 interface EmoteBubble {
   charId: string;
-  emoji: string;
+  text: string;
   expiresAt: number;
 }
 
 const KANTO_QUESTS: QuestDef[] = [
   {
-    id: 'q_first_collect',
-    giver: 'Enfermera Joy',
-    title: '¡Primeros Pokécuartos!',
-    dialog: '¡Bienvenido a PokéVilla! Toca el Centro Pokémon cuando tenga la moneda dorada encima para recaudar fondos.',
+    id: 'q_act1_center',
+    chapter: 'ACTO I · EL NUEVO PUEBLO',
+    title: '¡Faltan suministros en Kanto!',
+    script: [
+      {
+        speakerId: 'nurse_joy',
+        speakerName: 'Enfermera Joy',
+        text: 'Tras la última tormenta en la Ruta 1, los entrenadores necesitan un refugio seguro.',
+      },
+      {
+        speakerId: 'nurse_joy',
+        speakerName: 'Enfermera Joy',
+        text: 'El Centro Pokémon ya está operativo. ¡Recauda sus primeros fondos para financiar la reconstrucción!',
+      },
+    ],
+    objectiveText: 'Recauda Pokécuartos del Centro Pokémon 2 veces',
     target: 2,
-    rewardCoins: 120,
+    rewardCoins: 140,
     rewardCandies: 1,
     getProgress: (_s, stats) => stats.totalCollections,
   },
   {
-    id: 'q_oak_lab',
-    giver: 'Enfermera Joy',
-    title: 'Investigación en Kanto',
-    dialog: 'Necesitamos un lugar donde estudiar a los Pokémon. ¡Construye el Lab. del Prof. Oak!',
+    id: 'q_act1_oak',
+    chapter: 'ACTO I · EL NUEVO PUEBLO',
+    title: 'Una llamada desde Pueblo Paleta',
+    script: [
+      {
+        speakerId: 'nurse_joy',
+        speakerName: 'Enfermera Joy',
+        text: 'El Profesor Oak me ha llamado por el Pokégear: ¡quiere trasladar su investigación aquí!',
+      },
+      {
+        speakerId: 'prof_oak',
+        speakerName: 'Prof. Oak',
+        text: '¡Exacto! Necesito un laboratorio con molino de viento para estudiar el ecosistema de esta villa.',
+      },
+    ],
+    objectiveText: 'Construye el Lab. del Prof. Oak',
     target: 1,
-    rewardCoins: 200,
+    rewardCoins: 220,
     rewardCandies: 2,
     getProgress: (s) => s.buildings.filter((b) => b.catalogId === 'oak_lab').length,
   },
   {
-    id: 'q_pet_pokemon',
-    giver: 'Prof. Oak',
-    title: 'Vínculo con los Pokémon',
-    dialog: '¡Hola! Prueba a tocar a los personajes o Pokémon que pasean por la villa para saludarlos.',
+    id: 'q_act2_bond',
+    chapter: 'ACTO II · VÍNCULO ENTRENADOR',
+    title: 'El secreto de los Pokémon felices',
+    script: [
+      {
+        speakerId: 'prof_oak',
+        speakerName: 'Prof. Oak',
+        text: '¡Magnífico laboratorio! Ahora escucha: en Kanto un pueblo no crece solo con ladrillos.',
+      },
+      {
+        speakerId: 'nurse_joy',
+        speakerName: 'Enfermera Joy',
+        text: 'Cuando los habitantes y Pokémon reciben cariño, trabajan con el doble de alegría. ¡Salúdalos!',
+      },
+    ],
+    objectiveText: 'Toca y saluda a personajes o Pokémon 3 veces',
     target: 3,
-    rewardCoins: 150,
+    rewardCoins: 160,
     rewardCandies: 1,
     getProgress: (_s, stats) => stats.pokemonPets,
   },
   {
-    id: 'q_starters',
-    giver: 'Prof. Oak',
-    title: 'Los 3 Iniciales de Kanto',
-    dialog: 'Construye el Claro de Bulbasaur, la Roca de Charmander y el Estanque de Squirtle para reunir al trío clásico.',
+    id: 'q_act2_starters',
+    chapter: 'ACTO II · VÍNCULO ENTRENADOR',
+    title: 'El reencuentro de los 3 Iniciales',
+    script: [
+      {
+        speakerId: 'prof_oak',
+        speakerName: 'Prof. Oak',
+        text: 'He traído tres Poké Balls muy especiales desde Pueblo Paleta: Bulbasaur, Charmander y Squirtle.',
+      },
+      {
+        speakerId: 'nurse_joy',
+        speakerName: 'Enfermera Joy',
+        text: '¡Qué emoción! Preparemos sus hábitats naturales para desbloquear al trío completo en la Pokédex.',
+      },
+    ],
+    objectiveText: 'Desbloquea a Bulbasaur, Charmander y Squirtle',
     target: 3,
-    rewardCoins: 450,
+    rewardCoins: 500,
     rewardCandies: 4,
     getProgress: (s) => {
-      const ids = new Set(s.buildings.map((b) => b.catalogId));
+      const ids = new Set(s.characters.map((c) => c.id));
       let count = 0;
-      if (ids.has('bulbasaur_garden')) count++;
-      if (ids.has('charmander_rock')) count++;
-      if (ids.has('squirtle_pond')) count++;
+      if (ids.has('bulbasaur')) count++;
+      if (ids.has('charmander')) count++;
+      if (ids.has('squirtle')) count++;
       return count;
     },
   },
   {
-    id: 'q_level_3',
-    giver: 'Prof. Oak',
-    title: 'Villa Próspera',
-    dialog: 'Sigue recaudando y construyendo hábitats hasta alcanzar el Nivel 3 de entrenador.',
-    target: 3,
-    rewardCoins: 500,
+    id: 'q_act3_snorlax',
+    chapter: 'ACTO III · EL GIGANTE DORMIDO',
+    title: '¿Quién ronca en el camino?',
+    script: [
+      {
+        speakerId: 'prof_oak',
+        speakerName: 'Prof. Oak',
+        text: '¿Oyes ese temblor? ¡Un Snorlax salvaje quiere instalarse en nuestra villa!',
+      },
+      {
+        speakerId: 'nurse_joy',
+        speakerName: 'Enfermera Joy',
+        text: 'Mientras no bloquee la puerta del Centro Pokémon, será el mejor guardián de Kanto.',
+      },
+    ],
+    objectiveText: 'Desbloquea a Snorlax construyendo su zona de siesta',
+    target: 1,
+    rewardCoins: 600,
     rewardCandies: 5,
-    getProgress: (s) => s.level,
+    getProgress: (s) => (s.characters.some((c) => c.id === 'snorlax') ? 1 : 0),
   },
 ];
 
-// Sintetizador de efectos retro Pokémon con Web Audio API (sin archivos mp3)
-function playRetroSound(type: 'coin' | 'build' | 'pet' | 'levelup') {
+const BANTER_PAIRS: Record<string, [string, string]> = {
+  'nurse_joy|prof_oak': ['¡No trabajes tanto, Oak!', '¡Solo un estudio más, Joy!'],
+  'bulbasaur|charmander': ['¡Bulba-bulba!', '¡Char! ¡Cuidado con la cola!'],
+  'charmander|squirtle': ['¡Char-char!', '¡Squirtle-squirt! 😎'],
+  'pikachu|prof_oak': ['¡Pika-pi! ⚡', '¡Ajá! ¡Qué buena energía!'],
+  'snorlax|nurse_joy': ['Zzz... ¿Hay bayas?', '¡Hora de tu chequeo, Snorlax!'],
+};
+
+function playRetroSound(type: 'coin' | 'build' | 'pet' | 'levelup' | 'unlock') {
   try {
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new AudioCtx();
@@ -133,8 +312,8 @@ function playRetroSound(type: 'coin' | 'build' | 'pet' | 'levelup') {
     osc.type = 'square';
 
     if (type === 'coin') {
-      osc.frequency.setValueAtTime(987.77, now); // Si5
-      osc.frequency.setValueAtTime(1318.51, now + 0.08); // Mi6
+      osc.frequency.setValueAtTime(987.77, now);
+      osc.frequency.setValueAtTime(1318.51, now + 0.08);
       gain.gain.setValueAtTime(0.08, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
       osc.start(now);
@@ -155,18 +334,25 @@ function playRetroSound(type: 'coin' | 'build' | 'pet' | 'levelup') {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       osc.start(now);
       osc.stop(now + 0.2);
+    } else if (type === 'unlock') {
+      // Fanfarria clásica de captura / personaje desbloqueado
+      const notes = [523.25, 523.25, 523.25, 659.25, 587.33, 659.25, 783.99];
+      const times = [0, 0.1, 0.2, 0.32, 0.46, 0.56, 0.68];
+      notes.forEach((freq, i) => osc.frequency.setValueAtTime(freq, now + times[i]));
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+      osc.start(now);
+      osc.stop(now + 0.95);
     } else if (type === 'levelup') {
       const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((freq, i) => {
-        osc.frequency.setValueAtTime(freq, now + i * 0.09);
-      });
+      notes.forEach((freq, i) => osc.frequency.setValueAtTime(freq, now + i * 0.09));
       gain.gain.setValueAtTime(0.09, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
       osc.start(now);
       osc.stop(now + 0.45);
     }
   } catch {
-    // ignorar si el navegador bloquea audio antes de interacción
+    // ignorar
   }
 }
 
@@ -242,9 +428,22 @@ export function App() {
     return [];
   });
 
+  const [claimedFamilies, setClaimedFamilies] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(`${STORAGE_KEY}_families`);
+      if (saved) return JSON.parse(saved) as string[];
+    } catch {
+      // ignorar
+    }
+    return [];
+  });
+
   const [selectedToBuild, setSelectedToBuild] = useState<BuildingCatalogItem | null>(null);
   const [shopOpen, setShopOpen] = useState(false);
   const [questOpen, setQuestOpen] = useState(false);
+  const [dexOpen, setDexOpen] = useState(false);
+  const [dialogStep, setDialogStep] = useState(0);
+  const [unlockedModalChar, setUnlockedModalChar] = useState<CharacterMeta | null>(null);
   const [hoverTile, setHoverTile] = useState<{ gx: number; gy: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -254,6 +453,7 @@ export function App() {
   const dragRef = useRef({ dragging: false, moved: false, startX: 0, startY: 0, camX: 0, camY: 0 });
   const popupsRef = useRef<FloatingPopup[]>([]);
   const emotesRef = useRef<EmoteBubble[]>([]);
+  const lastBanterRef = useRef(0);
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
 
@@ -278,35 +478,63 @@ export function App() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(gameState));
       localStorage.setItem(`${STORAGE_KEY}_stats`, JSON.stringify(stats));
       localStorage.setItem(`${STORAGE_KEY}_quests`, JSON.stringify(completedQuests));
+      localStorage.setItem(`${STORAGE_KEY}_families`, JSON.stringify(claimedFamilies));
     } catch {
       // ignorar
     }
-  }, [gameState, stats, completedQuests]);
+  }, [gameState, stats, completedQuests, claimedFamilies]);
 
+  // Movimiento de personajes + charlas espontáneas cuando se cruzan
   useEffect(() => {
     const interval = setInterval(() => {
-      setNow(Date.now());
-      setGameState((prev) => ({
-        ...prev,
-        characters: prev.characters.map((char) => {
-          const dx = char.targetX - char.x;
-          const dy = char.targetY - char.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < 0.08) {
+      const t = Date.now();
+      setNow(t);
+      setGameState((prev) => {
+        // Comprobar si dos personajes cercanos entablan diálogo espontáneo
+        if (t - lastBanterRef.current > 9000 && prev.characters.length >= 2) {
+          for (let i = 0; i < prev.characters.length; i++) {
+            for (let j = i + 1; j < prev.characters.length; j++) {
+              const a = prev.characters[i];
+              const b = prev.characters[j];
+              if (Math.hypot(a.x - b.x, a.y - b.y) < 1.35) {
+                const key1 = `${a.id}|${b.id}`;
+                const key2 = `${b.id}|${a.id}`;
+                const pair = BANTER_PAIRS[key1] ?? (BANTER_PAIRS[key2] ? [BANTER_PAIRS[key2][1], BANTER_PAIRS[key2][0]] : null);
+                if (pair) {
+                  lastBanterRef.current = t;
+                  emotesRef.current = [
+                    ...emotesRef.current.filter((e) => e.charId !== a.id && e.charId !== b.id),
+                    { charId: a.id, text: pair[0], expiresAt: t + 3200 },
+                    { charId: b.id, text: pair[1], expiresAt: t + 3200 },
+                  ];
+                }
+              }
+            }
+          }
+        }
+
+        return {
+          ...prev,
+          characters: prev.characters.map((char) => {
+            const dx = char.targetX - char.x;
+            const dy = char.targetY - char.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist < 0.08) {
+              return {
+                ...char,
+                targetX: 2 + Math.random() * (GRID_SIZE - 4),
+                targetY: 2 + Math.random() * (GRID_SIZE - 4),
+              };
+            }
+            const speed = 0.03;
             return {
               ...char,
-              targetX: 2 + Math.random() * (GRID_SIZE - 4),
-              targetY: 2 + Math.random() * (GRID_SIZE - 4),
+              x: char.x + (dx / dist) * speed,
+              y: char.y + (dy / dist) * speed,
             };
-          }
-          const speed = 0.03;
-          return {
-            ...char,
-            x: char.x + (dx / dist) * speed,
-            y: char.y + (dy / dist) * speed,
-          };
-        }),
-      }));
+          }),
+        };
+      });
     }, 50);
     return () => clearInterval(interval);
   }, []);
@@ -340,7 +568,6 @@ export function App() {
         return;
       }
 
-      playRetroSound('build');
       const pos = gridToIso(gx + selectedToBuild.width / 2, gy + selectedToBuild.height / 2);
       addFloatingPopup(pos.x, pos.y - 24, `¡${selectedToBuild.name}!`, '#38bdf8');
 
@@ -352,12 +579,20 @@ export function App() {
         lastCollectedAt: Date.now(),
       };
 
+      const unlockId = selectedToBuild.unlocksCharacter?.id;
+      const isNewCharacter = Boolean(unlockId && !gameState.characters.some((c) => c.id === unlockId));
+
+      if (isNewCharacter && unlockId && CHARACTER_DEX[unlockId]) {
+        playRetroSound('unlock');
+        setUnlockedModalChar(CHARACTER_DEX[unlockId]);
+      } else {
+        playRetroSound('build');
+        showToast(`¡${selectedToBuild.name} construido!`);
+      }
+
       setGameState((prev) => {
         const nextChars = [...prev.characters];
-        if (
-          selectedToBuild.unlocksCharacter &&
-          !nextChars.some((c) => c.id === selectedToBuild.unlocksCharacter!.id)
-        ) {
+        if (isNewCharacter && selectedToBuild.unlocksCharacter) {
           nextChars.push({
             id: selectedToBuild.unlocksCharacter.id,
             name: selectedToBuild.unlocksCharacter.name,
@@ -368,9 +603,6 @@ export function App() {
             spriteColor: selectedToBuild.unlocksCharacter.spriteColor,
             accentColor: selectedToBuild.unlocksCharacter.accentColor,
           });
-          showToast(`¡${selectedToBuild.unlocksCharacter.name} apareció en Kanto!`);
-        } else {
-          showToast(`¡${selectedToBuild.name} construido!`);
         }
 
         return {
@@ -385,7 +617,7 @@ export function App() {
       return;
     }
 
-    // 2. Comprobar si el jugador tocó a un Pokémon o personaje (para saludarlo)
+    // 2. Saludar a un Pokémon o personaje (solo hay 1 único de cada especie/personaje)
     const clickedChar = gameState.characters.find((char) => {
       const cPos = gridToIso(char.x, char.y);
       return Math.hypot(worldX - cPos.x, worldY - (cPos.y - 18)) < 26;
@@ -393,11 +625,21 @@ export function App() {
 
     if (clickedChar) {
       playRetroSound('pet');
-      const emojis = ['❤️', '⚡', '🎵', '✨', '😊'];
-      const chosen = emojis[Math.floor(Math.random() * emojis.length)];
+      const linesByChar: Record<string, string[]> = {
+        nurse_joy: ['¡Hola! ¿Tu equipo está sano?', '¡La villa queda preciosa!'],
+        prof_oak: ['¡Fascinante progreso!', '¡Reúne a toda la Pokédex!'],
+        bulbasaur: ['¡Bulba-saur! 🌿', '❤️ ¡Feliz al sol!'],
+        charmander: ['¡Char-mander! 🔥', '✨ ¡Cola encendida!'],
+        squirtle: ['¡Squirtle! 💧', '😎 ¡Todo bajo control!'],
+        pikachu: ['¡Pika-pi! ⚡', '❤️ ¡Pika-pikachu!'],
+        snorlax: ['Zzz... ¿Ya es hora de comer?', '💤 *Ronquido feliz*'],
+      };
+      const pool = linesByChar[clickedChar.id] ?? ['❤️ ¡Genial!'];
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+
       emotesRef.current = [
         ...emotesRef.current.filter((e) => e.charId !== clickedChar.id),
-        { charId: clickedChar.id, emoji: chosen, expiresAt: Date.now() + 1800 },
+        { charId: clickedChar.id, text: chosen, expiresAt: Date.now() + 2400 },
       ];
       const cPos = gridToIso(clickedChar.x, clickedChar.y);
       addFloatingPopup(cPos.x, cPos.y - 45, '+5 ₽', '#86efac');
@@ -409,11 +651,10 @@ export function App() {
           c.id === clickedChar.id ? { ...c, targetX: c.x, targetY: c.y } : c
         ),
       }));
-      showToast(`¡${clickedChar.name} está feliz! (+5 ₽)`);
       return;
     }
 
-    // 3. Recaudación al hacer clic sobre un edificio construido
+    // 3. Recaudar edificio
     const clickedBuilding = gameState.buildings.find((b) => {
       const item = getCatalogItem(b.catalogId);
       if (!item) return false;
@@ -466,12 +707,24 @@ export function App() {
     if (!activeQuest || !isQuestReady) return;
     playRetroSound('levelup');
     setCompletedQuests((prev) => [...prev, activeQuest.id]);
+    setDialogStep(0);
     setGameState((prev) => ({
       ...prev,
       pokecuartos: prev.pokecuartos + activeQuest.rewardCoins,
       rareCandies: prev.rareCandies + activeQuest.rewardCandies,
     }));
     showToast(`¡Misión completada! +${activeQuest.rewardCoins} ₽ y +${activeQuest.rewardCandies} Caramelos`);
+  };
+
+  const claimFamilyReward = (fam: CharacterFamily) => {
+    if (claimedFamilies.includes(fam.id)) return;
+    playRetroSound('unlock');
+    setClaimedFamilies((prev) => [...prev, fam.id]);
+    setGameState((prev) => ({
+      ...prev,
+      pokecuartos: prev.pokecuartos + fam.rewardCoins,
+    }));
+    showToast(`¡Colección "${fam.name}" completada! +${fam.rewardCoins} ₽`);
   };
 
   useEffect(() => {
@@ -597,8 +850,6 @@ export function App() {
       }
 
       renderList.sort((a, b) => a.depth - b.depth);
-
-      // Limpiar bocadillos expirados
       emotesRef.current = emotesRef.current.filter((e) => e.expiresAt > currentTime);
 
       for (const entry of renderList) {
@@ -628,24 +879,25 @@ export function App() {
           const pos = gridToIso(entry.char.x, entry.char.y);
           drawCharacterSprite(ctx, entry.char, pos, currentTime);
 
-          // Dibujar bocadillo de emoción si el jugador acaba de saludar al Pokémon
+          // Bocadillo de diálogo / emoción sobre el personaje
           const emote = emotesRef.current.find((e) => e.charId === entry.char.id);
           if (emote) {
-            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 10px monospace';
+            const bw = Math.max(36, ctx.measureText(emote.text).width + 14);
+            ctx.fillStyle = '#f8f8f0';
             ctx.strokeStyle = '#183048';
             ctx.lineWidth = 1.8;
             ctx.beginPath();
-            ctx.roundRect(pos.x - 14, pos.y - 84, 28, 22, 8);
+            ctx.roundRect(pos.x - bw / 2, pos.y - 84, bw, 20, 6);
             ctx.fill();
             ctx.stroke();
-            ctx.font = '13px sans-serif';
+            ctx.fillStyle = '#183048';
             ctx.textAlign = 'center';
-            ctx.fillText(emote.emoji, pos.x, pos.y - 69);
+            ctx.fillText(emote.text, pos.x, pos.y - 71);
           }
         }
       }
 
-      // Renderizar números flotantes animados (+45 ₽, +5 ₽, etc.)
       popupsRef.current = popupsRef.current.filter((p) => currentTime - p.createdAt < 1100);
       for (const p of popupsRef.current) {
         const progress = (currentTime - p.createdAt) / 1100;
@@ -725,6 +977,11 @@ export function App() {
     return item && (now - b.lastCollectedAt) / 1000 >= item.cycleSeconds;
   }).length;
 
+  const unlockedIds = new Set(gameState.characters.map((c) => c.id));
+  const unlockedModalFamily = unlockedModalChar
+    ? CHARACTER_FAMILIES.find((f) => f.id === unlockedModalChar.familyId) ?? null
+    : null;
+
   return (
     <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative', fontFamily: 'monospace', userSelect: 'none' }}>
       <canvas
@@ -779,7 +1036,7 @@ export function App() {
         )}
       </div>
 
-      {/* Cuadro de diálogo flotante */}
+      {/* Aviso flotante */}
       {toast && (
         <div style={{
           position: 'absolute', top: 72, left: '50%', transform: 'translateX(-50%)',
@@ -787,6 +1044,97 @@ export function App() {
           padding: '8px 20px', fontWeight: 800, fontSize: 13
         }}>
           ▶ {toast}
+        </div>
+      )}
+
+      {/* POP-UP TRIUNFAL ESTILO TAPPED OUT AL DESBLOQUEAR PERSONAJE NUEVO */}
+      {unlockedModalChar && (
+        <div style={{
+          position: 'absolute', inset: 0, background: 'rgba(16, 32, 48, 0.72)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 16
+        }}>
+          <div style={{
+            ...PLATINUM_FRAME,
+            maxWidth: 440, width: '100%', padding: 20, textAlign: 'center',
+            background: 'linear-gradient(180deg, #fffdf2 0%, #eef6fc 100%)'
+          }}>
+            <div style={{
+              background: '#c82038', color: '#fff', fontWeight: 900, fontSize: 12,
+              padding: '4px 12px', borderRadius: 4, display: 'inline-block', marginBottom: 10
+            }}>
+              ★ ¡NUEVO HABITANTE DESBLOQUEADO! ★
+            </div>
+
+            <div style={{
+              width: 112, height: 112, margin: '4px auto 10px', borderRadius: '50%',
+              background: 'radial-gradient(circle, #fef08a 0%, #bae6fd 70%, transparent 72%)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid #183048'
+            }}>
+              <img src={unlockedModalChar.avatarUrl} alt={unlockedModalChar.name} width={84} height={84} />
+            </div>
+
+            <div style={{ fontSize: 22, fontWeight: 900, color: '#183048' }}>
+              {unlockedModalChar.name.toUpperCase()}
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#2878c8', marginBottom: 8 }}>
+              {unlockedModalChar.title}
+            </div>
+            <div style={{
+              fontSize: 12, fontStyle: 'italic', background: '#ffffff', padding: '8px 12px',
+              borderRadius: 4, border: '2px solid #70a8d8', marginBottom: 14
+            }}>
+              {unlockedModalChar.quote}
+            </div>
+
+            {/* Familia / Colección estilo Tapped Out */}
+            {unlockedModalFamily && (
+              <div style={{
+                background: '#e2eef8', padding: 10, borderRadius: 6, border: '2px solid #183048', marginBottom: 14
+              }}>
+                <div style={{ fontSize: 11, fontWeight: 900, color: '#183048', marginBottom: 8 }}>
+                  COLECCIÓN: {unlockedModalFamily.name.toUpperCase()} (
+                  {unlockedModalFamily.memberIds.filter((id) => unlockedIds.has(id)).length}/
+                  {unlockedModalFamily.memberIds.length})
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'center', gap: 10 }}>
+                  {unlockedModalFamily.memberIds.map((mId) => {
+                    const m = CHARACTER_DEX[mId];
+                    const hasIt = unlockedIds.has(mId);
+                    return (
+                      <div key={mId} style={{
+                        width: 78, padding: 6, borderRadius: 4,
+                        background: hasIt ? '#ffffff' : '#cbd5e1',
+                        border: mId === unlockedModalChar.id ? '2px solid #c82038' : '2px solid #70a8d8',
+                        opacity: hasIt ? 1 : 0.65
+                      }}>
+                        <img
+                          src={m.avatarUrl}
+                          alt={m.name}
+                          width={40}
+                          height={40}
+                          style={{ filter: hasIt ? 'none' : 'brightness(0)' }}
+                        />
+                        <div style={{ fontSize: 10, fontWeight: 800, marginTop: 2 }}>
+                          {hasIt ? m.name : '???'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={() => setUnlockedModalChar(null)}
+              style={{
+                width: '100%', padding: '10px', borderRadius: 4, border: '2px solid #183048',
+                background: '#48b868', color: '#ffffff', fontWeight: 900, fontSize: 14,
+                cursor: 'pointer', fontFamily: 'monospace'
+              }}
+            >
+              ▶ ¡GENIAL! CONTINUAR
+            </button>
+          </div>
         </div>
       )}
 
@@ -810,61 +1158,188 @@ export function App() {
         </div>
       )}
 
-      {/* Botón Misiones abajo a la izquierda */}
-      <div style={{ position: 'absolute', bottom: 14, left: 14 }}>
+      {/* Botones inferiores izquierda: Misiones + Colecciones */}
+      <div style={{ position: 'absolute', bottom: 14, left: 14, display: 'flex', gap: 10 }}>
         <button
           onClick={() => {
             setQuestOpen((o) => !o);
             setShopOpen(false);
+            setDexOpen(false);
+            setDialogStep(0);
           }}
           style={{
             ...PLATINUM_FRAME,
             background: isQuestReady ? '#fef08a' : questOpen ? '#e0f2fe' : '#f8f8f0',
-            padding: '10px 16px', fontSize: 14, fontWeight: 900, cursor: 'pointer',
-            display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'monospace'
+            padding: '10px 14px', fontSize: 13, fontWeight: 900, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'monospace'
           }}
         >
-          <img src={ICON_JOURNAL} alt="" width={24} height={24} />
-          <span>{isQuestReady ? '¡MISIÓN LISTA!' : 'MISIONES'}</span>
+          <img src={ICON_JOURNAL} alt="" width={22} height={22} />
+          <span>{isQuestReady ? '¡MISIÓN LISTA!' : 'HISTORIA'}</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setDexOpen((o) => !o);
+            setShopOpen(false);
+            setQuestOpen(false);
+          }}
+          style={{
+            ...PLATINUM_FRAME,
+            background: dexOpen ? '#e0f2fe' : '#f8f8f0',
+            padding: '10px 14px', fontSize: 13, fontWeight: 900, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', gap: 6, fontFamily: 'monospace'
+          }}
+        >
+          <img src={ICON_POKEDEX} alt="" width={22} height={22} />
+          <span>FAMILIAS ({unlockedIds.size}/{Object.keys(CHARACTER_DEX).length})</span>
         </button>
       </div>
 
-      {/* Panel de Misión estilo diálogo Pokémon */}
+      {/* Panel de Historia con Diálogos entre personajes */}
       {questOpen && (
         <div style={{
-          position: 'absolute', bottom: 76, left: 14, maxWidth: 420,
+          position: 'absolute', bottom: 76, left: 14, maxWidth: 450, width: 'calc(100vw - 28px)',
           ...PLATINUM_FRAME,
           padding: 16
         }}>
           {activeQuest ? (
             <>
-              <div style={{ fontWeight: 900, fontSize: 14, color: '#c82038', marginBottom: 4 }}>
-                ▶ {activeQuest.giver}: {activeQuest.title}
+              <div style={{ fontSize: 11, fontWeight: 900, color: '#2878c8' }}>{activeQuest.chapter}</div>
+              <div style={{ fontWeight: 900, fontSize: 15, color: '#c82038', marginBottom: 10 }}>
+                {activeQuest.title}
               </div>
-              <div style={{ fontSize: 12, color: '#183048', lineHeight: 1.4, marginBottom: 10 }}>
-                “{activeQuest.dialog}”
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, fontWeight: 800 }}>
-                <span>Progreso: {activeQuestProgress} / {activeQuest.target}</span>
-                <span>Recompensa: {activeQuest.rewardCoins} ₽ + {activeQuest.rewardCandies} 🍬</span>
-              </div>
-              {isQuestReady && (
+
+              {/* Caja de diálogo de personaje */}
+              {(() => {
+                const line = activeQuest.script[Math.min(dialogStep, activeQuest.script.length - 1)];
+                const speakerMeta = CHARACTER_DEX[line.speakerId];
+                return (
+                  <div style={{
+                    display: 'flex', gap: 10, alignItems: 'center', background: '#ffffff',
+                    padding: 10, borderRadius: 6, border: '2px solid #70a8d8', marginBottom: 10
+                  }}>
+                    {speakerMeta && (
+                      <img src={speakerMeta.avatarUrl} alt={line.speakerName} width={44} height={44} />
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 900, fontSize: 12, color: '#183048' }}>{line.speakerName}:</div>
+                      <div style={{ fontSize: 12, color: '#183048', lineHeight: 1.35 }}>“{line.text}”</div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {dialogStep < activeQuest.script.length - 1 ? (
                 <button
-                  onClick={claimActiveQuest}
+                  onClick={() => setDialogStep((s) => s + 1)}
                   style={{
-                    marginTop: 10, width: '100%', padding: '8px', borderRadius: 4, border: '2px solid #183048',
-                    background: '#48b868', color: '#ffffff', fontWeight: 900, cursor: 'pointer', fontFamily: 'monospace'
+                    width: '100%', padding: '7px', borderRadius: 4, border: '2px solid #183048',
+                    background: '#38bdf8', color: '#ffffff', fontWeight: 900, cursor: 'pointer', fontFamily: 'monospace'
                   }}
                 >
-                  ▶ RECLAMAR RECOMPENSA
+                  SIGUIENTE DIÁLOGO ▶
                 </button>
+              ) : (
+                <>
+                  <div style={{ fontSize: 12, fontWeight: 800, background: '#eef4f8', padding: '6px 10px', borderRadius: 4 }}>
+                    <div>Objetivo: {activeQuest.objectiveText}</div>
+                    <div style={{ marginTop: 4, display: 'flex', justifyContent: 'space-between', color: '#187838' }}>
+                      <span>Progreso: {activeQuestProgress} / {activeQuest.target}</span>
+                      <span>Premio: {activeQuest.rewardCoins} ₽ + {activeQuest.rewardCandies} 🍬</span>
+                    </div>
+                  </div>
+                  {isQuestReady && (
+                    <button
+                      onClick={claimActiveQuest}
+                      style={{
+                        marginTop: 10, width: '100%', padding: '8px', borderRadius: 4, border: '2px solid #183048',
+                        background: '#48b868', color: '#ffffff', fontWeight: 900, cursor: 'pointer', fontFamily: 'monospace'
+                      }}
+                    >
+                      ▶ RECLAMAR RECOMPENSA
+                    </button>
+                  )}
+                </>
               )}
             </>
           ) : (
             <div style={{ fontWeight: 800, fontSize: 13 }}>
-              ▶ ¡Has completado todas las misiones iniciales de Kanto! Sigue ampliando tu villa.
+              ▶ ¡Has completado todos los capítulos actuales de Kanto! Sigue ampliando tu villa.
             </div>
           )}
+        </div>
+      )}
+
+      {/* Panel de Familias / Colecciones estilo Tapped Out */}
+      {dexOpen && (
+        <div style={{
+          position: 'absolute', bottom: 76, left: 14, right: 14, maxHeight: '62vh', overflowY: 'auto',
+          ...PLATINUM_FRAME,
+          padding: 16
+        }}>
+          <div style={{ fontWeight: 900, fontSize: 15, color: '#c82038', marginBottom: 12 }}>
+            ▶ COLECCIONES DE HABITANTES DE KANTO (1 ÚNICO POR ESPECIE)
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+            {CHARACTER_FAMILIES.map((fam) => {
+              const unlockedInFam = fam.memberIds.filter((id) => unlockedIds.has(id)).length;
+              const complete = unlockedInFam === fam.memberIds.length;
+              const claimed = claimedFamilies.includes(fam.id);
+              return (
+                <div key={fam.id} style={{
+                  background: '#eef4f8', border: '2px solid #70a8d8', borderRadius: 6, padding: 10
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: 13, marginBottom: 8 }}>
+                    <span>{fam.name}</span>
+                    <span>{unlockedInFam}/{fam.memberIds.length}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 8 }}>
+                    {fam.memberIds.map((mId) => {
+                      const m = CHARACTER_DEX[mId];
+                      const hasIt = unlockedIds.has(mId);
+                      return (
+                        <div key={mId} title={hasIt ? m.quote : m.unlockHint} style={{
+                          flex: 1, textAlign: 'center', padding: 6, borderRadius: 4,
+                          background: hasIt ? '#ffffff' : '#cbd5e1', border: '2px solid #183048'
+                        }}>
+                          <img
+                            src={m.avatarUrl}
+                            alt={m.name}
+                            width={42}
+                            height={42}
+                            style={{ filter: hasIt ? 'none' : 'brightness(0)' }}
+                          />
+                          <div style={{ fontSize: 10, fontWeight: 900, marginTop: 2 }}>
+                            {hasIt ? m.name : '???'}
+                          </div>
+                          {!hasIt && (
+                            <div style={{ fontSize: 9, color: '#475569' }}>{m.unlockHint}</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {complete && !claimed && (
+                    <button
+                      onClick={() => claimFamilyReward(fam)}
+                      style={{
+                        width: '100%', padding: '6px', borderRadius: 4, border: '2px solid #183048',
+                        background: '#facc15', color: '#183048', fontWeight: 900, cursor: 'pointer', fontFamily: 'monospace'
+                      }}
+                    >
+                      ★ COBRAR BONUS COLECCIÓN (+{fam.rewardCoins} ₽)
+                    </button>
+                  )}
+                  {claimed && (
+                    <div style={{ textAlign: 'center', fontSize: 11, fontWeight: 900, color: '#187838' }}>
+                      ✓ COLECCIÓN COMPLETADA
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -874,6 +1349,7 @@ export function App() {
           onClick={() => {
             setShopOpen((o) => !o);
             setQuestOpen(false);
+            setDexOpen(false);
           }}
           style={{
             ...PLATINUM_FRAME,
@@ -898,18 +1374,31 @@ export function App() {
             const canAfford =
               gameState.pokecuartos >= item.costPokecuartos &&
               gameState.rareCandies >= (item.costRareCandies ?? 0);
+            const charAlreadyUnlocked = item.unlocksCharacter
+              ? unlockedIds.has(item.unlocksCharacter.id)
+              : false;
             return (
               <div
                 key={item.id}
                 style={{
-                  minWidth: 215, background: '#eef4f8', borderRadius: 4, padding: 10,
+                  minWidth: 220, background: '#eef4f8', borderRadius: 4, padding: 10,
                   color: '#183048', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
                   border: '2px solid #70a8d8'
                 }}
               >
                 <div>
                   <div style={{ fontWeight: 900, fontSize: 14, color: '#183048' }}>▶ {item.name}</div>
-                  <div style={{ fontSize: 11, color: '#385068', margin: '4px 0 8px' }}>{item.description}</div>
+                  <div style={{ fontSize: 11, color: '#385068', margin: '4px 0 6px' }}>{item.description}</div>
+                  {item.unlocksCharacter && (
+                    <div style={{
+                      fontSize: 10, fontWeight: 800, marginBottom: 6,
+                      color: charAlreadyUnlocked ? '#64748b' : '#c82038'
+                    }}>
+                      {charAlreadyUnlocked
+                        ? `✓ ${item.unlocksCharacter.name} ya vive aquí`
+                        : `★ Desbloquea a ${item.unlocksCharacter.name}`}
+                    </div>
+                  )}
                   <div style={{ fontSize: 11, color: '#187838', fontWeight: 700 }}>
                     +{item.incomeAmount} ₽ / {item.cycleSeconds}s
                   </div>
