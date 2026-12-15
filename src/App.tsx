@@ -25,7 +25,6 @@ const PLATINUM_FRAME: React.CSSProperties = {
   border: '3px solid #183048',
   boxShadow: 'inset 0 0 0 3px #70a8d8, 0 4px 0 #102030',
   borderRadius: 6,
-  imageRendering: 'pixelated',
 };
 
 const INITIAL_STATE: GameState = {
@@ -254,16 +253,43 @@ export function App() {
       const current = stateRef.current;
       const currentTime = Date.now();
 
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
 
-      // Cielo estilo Nintendo DS
-      ctx.fillStyle = '#60a8e0';
+      // Cielo estilo anime Pokémon
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, '#38bdf8');
+      skyGrad.addColorStop(0.55, '#7dd3fc');
+      skyGrad.addColorStop(1, '#bae6fd');
+      ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, width, height);
 
       ctx.save();
-      ctx.translate(Math.round(width / 2 + cam.x), Math.round(cam.y));
+      ctx.translate(width / 2 + cam.x, cam.y);
       ctx.scale(cam.zoom, cam.zoom);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+
+      // Relieve 3D de tierra bajo la isla
+      const cornerRight = gridToIso(GRID_SIZE, 0);
+      const cornerBottom = gridToIso(GRID_SIZE, GRID_SIZE);
+      const cornerLeft = gridToIso(0, GRID_SIZE);
+
+      ctx.beginPath();
+      ctx.moveTo(cornerLeft.x, cornerLeft.y);
+      ctx.lineTo(cornerBottom.x, cornerBottom.y);
+      ctx.lineTo(cornerBottom.x, cornerBottom.y + 18);
+      ctx.lineTo(cornerLeft.x, cornerLeft.y + 18);
+      ctx.closePath();
+      ctx.fillStyle = '#b45309';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cornerBottom.x, cornerBottom.y);
+      ctx.lineTo(cornerRight.x, cornerRight.y);
+      ctx.lineTo(cornerRight.x, cornerRight.y + 18);
+      ctx.lineTo(cornerBottom.x, cornerBottom.y + 18);
+      ctx.closePath();
+      ctx.fillStyle = '#92400e';
+      ctx.fill();
 
       for (let gx = 0; gx < GRID_SIZE; gx++) {
         for (let gy = 0; gy < GRID_SIZE; gy++) {
@@ -356,9 +382,10 @@ export function App() {
 
           const ready = (currentTime - b.lastCollectedAt) / 1000 >= item.cycleSeconds;
           if (ready) {
-            const bounce = Math.round(Math.sin(currentTime / 200) * 3);
+            const wallHeight = item.category === 'habitat' ? 14 : 44;
+            const bounce = Math.sin(currentTime / 200) * 4;
             const centerX = (top.x + bottom.x) / 2;
-            const centerY = top.y - 24 + bounce;
+            const centerY = top.y - wallHeight - 10 + bounce;
             drawPixelCoinBadge(ctx, centerX, centerY);
           }
         } else if (entry.kind === 'character') {
@@ -438,10 +465,10 @@ export function App() {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onWheel={handleWheel}
-        style={{ display: 'block', imageRendering: 'pixelated', cursor: selectedToBuild ? 'crosshair' : 'grab', touchAction: 'none' }}
+        style={{ display: 'block', cursor: selectedToBuild ? 'crosshair' : 'grab', touchAction: 'none' }}
       />
 
-      {/* HUD Superior estilo Pokémon Platino (Marco doble crema / azul marino) */}
+      {/* HUD Superior estilo Pokémon (Marco doble crema / azul marino) */}
       <div style={{
         position: 'absolute', top: 12, left: 12, right: 12,
         display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none', gap: 10, flexWrap: 'wrap'
@@ -484,7 +511,7 @@ export function App() {
         )}
       </div>
 
-      {/* Cuadro de diálogo estilo Pokémon Platino */}
+      {/* Cuadro de diálogo estilo Pokémon */}
       {toast && (
         <div style={{
           position: 'absolute', top: 72, left: '50%', transform: 'translateX(-50%)',
@@ -515,7 +542,7 @@ export function App() {
         </div>
       )}
 
-      {/* Botón Mochila / Construir estilo DS */}
+      {/* Botón Mochila / Construir */}
       <div style={{ position: 'absolute', bottom: 14, right: 14 }}>
         <button
           onClick={() => setShopOpen((o) => !o)}
@@ -531,7 +558,7 @@ export function App() {
         </button>
       </div>
 
-      {/* Menú de Tienda estilo Pokémon Platino */}
+      {/* Menú de Tienda */}
       {shopOpen && (
         <div style={{
           position: 'absolute', bottom: 76, left: 14, right: 14,

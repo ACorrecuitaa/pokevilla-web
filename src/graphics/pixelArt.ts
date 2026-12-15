@@ -1,128 +1,25 @@
 import type { BuildingCatalogItem, VillaCharacter } from '../types/game';
 
 const imageCache: Record<string, HTMLImageElement> = {};
-const bufferCache: Record<string, HTMLCanvasElement> = {};
 
-const BASE = import.meta.env.BASE_URL;
-const POKEAPI_PLATINUM = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-iv/platinum';
-const POKEAPI_ITEMS = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items';
-
-// Sprites oficiales de Pokémon Platino (1.ª Generación - Kanto)
-const KANTO_PLATINUM_SPRITES: Record<string, string> = {
-  bulbasaur: `${POKEAPI_PLATINUM}/1.png`,
-  charmander: `${POKEAPI_PLATINUM}/4.png`,
-  squirtle: `${POKEAPI_PLATINUM}/7.png`,
-  pikachu: `${POKEAPI_PLATINUM}/25.png`,
-  snorlax: `${POKEAPI_PLATINUM}/143.png`,
+// Artworks oficiales estilo Anime (Official Artwork de PokéAPI - 1.ª Generación Kanto)
+const KANTO_ANIME_ARTWORKS: Record<string, string> = {
+  bulbasaur: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/1.png',
+  charmander: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/4.png',
+  squirtle: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/7.png',
+  pikachu: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png',
+  snorlax: 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/143.png',
 };
 
-// Sprites oficiales de objetos de Pokémon Platino
-const PLATINUM_ITEM_SPRITES: Record<string, string> = {
-  coin: `${POKEAPI_ITEMS}/amulet-coin.png`,
-  pokeball_statue: `${POKEAPI_ITEMS}/poke-ball.png`,
-  bulbasaur_garden: `${POKEAPI_ITEMS}/miracle-seed.png`,
-  charmander_rock: `${POKEAPI_ITEMS}/charcoal.png`,
-  squirtle_pond: `${POKEAPI_ITEMS}/mystic-water.png`,
-  pikachu_meadow: `${POKEAPI_ITEMS}/oran-berry.png`,
-  snorlax_path: `${POKEAPI_ITEMS}/leftovers.png`,
-};
-
-function loadSprite(key: string, src: string): HTMLImageElement | null {
+function loadArtwork(key: string, url: string): HTMLImageElement | null {
   if (!imageCache[key]) {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.src = src;
+    img.src = url;
     imageCache[key] = img;
   }
   const img = imageCache[key];
   return img.complete && img.naturalWidth > 0 ? img : null;
-}
-
-function getLocalSprite(relativePath: string): HTMLImageElement | null {
-  return loadSprite(`local:${relativePath}`, `${BASE}sprites/${relativePath}`);
-}
-
-function getPixelBuffer(
-  key: string,
-  w: number,
-  h: number,
-  drawFn: (pctx: CanvasRenderingContext2D) => void
-): HTMLCanvasElement {
-  if (bufferCache[key]) return bufferCache[key];
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const pctx = c.getContext('2d')!;
-  pctx.imageSmoothingEnabled = false;
-  drawFn(pctx);
-  bufferCache[key] = c;
-  return c;
-}
-
-function px(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
-}
-
-function fillPixelDiamond(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  topY: number,
-  halfW: number,
-  halfH: number,
-  colorFn: (dx: number, dy: number) => string | null
-) {
-  for (let py = 0; py < halfH * 2; py++) {
-    const normY = py < halfH ? (py + 0.5) / halfH : (halfH * 2 - py - 0.5) / halfH;
-    const spanX = Math.floor(halfW * normY);
-    for (let pxOff = -spanX; pxOff < spanX; pxOff++) {
-      const col = colorFn(pxOff, py);
-      if (col) {
-        ctx.fillStyle = col;
-        ctx.fillRect(cx + pxOff, topY + py, 1, 1);
-      }
-    }
-  }
-}
-
-function drawPixelIsoBox(
-  pctx: CanvasRenderingContext2D,
-  cx: number,
-  bottomY: number,
-  halfW: number,
-  halfH: number,
-  wallH: number,
-  leftCol: string,
-  rightCol: string,
-  topCol: string,
-  outline = '#183048'
-) {
-  const topY = bottomY - halfH * 2;
-  const midY = bottomY - halfH;
-
-  for (let i = 0; i <= halfW; i++) {
-    const dy = Math.round((i / halfW) * halfH);
-    const xPos = cx - halfW + i;
-    const yTop = midY + dy - wallH;
-    px(pctx, xPos, yTop, 1, wallH + 1, i === 0 || i === halfW ? outline : leftCol);
-    px(pctx, xPos, yTop, 1, 1, outline);
-    px(pctx, xPos, yTop + wallH, 1, 1, outline);
-  }
-
-  for (let i = 0; i <= halfW; i++) {
-    const dy = Math.round((i / halfW) * halfH);
-    const xPos = cx + i;
-    const yTop = bottomY - dy - wallH;
-    px(pctx, xPos, yTop, 1, wallH + 1, i === 0 || i === halfW ? outline : rightCol);
-    px(pctx, xPos, yTop, 1, 1, outline);
-    px(pctx, xPos, yTop + wallH, 1, 1, outline);
-  }
-
-  fillPixelDiamond(pctx, cx, topY - wallH, halfW, halfH, (dx, dy) => {
-    const edge = Math.abs(dx) / halfW + Math.abs(dy - halfH + 0.5) / halfH;
-    if (edge > 0.91) return outline;
-    return topCol;
-  });
 }
 
 export function drawIsoTile(
@@ -135,175 +32,423 @@ export function drawIsoTile(
   gy: number,
   isPath: boolean
 ) {
-  const variant = isPath ? `ds_path_${(gx + gy) % 2}` : `ds_grass_${(gx * 7 + gy * 13) % 4}`;
-  const tileSprite = getPixelBuffer(variant, 32, 16, (pctx) => {
-    fillPixelDiamond(pctx, 16, 0, 16, 8, (dx, dy) => {
-      const edgeDist = Math.abs(dx) / 16 + Math.abs(dy - 7.5) / 8;
-      if (edgeDist > 0.93) return isPath ? '#b5945b' : '#439c52';
-      if (isPath) {
-        const hash = Math.abs(dx * 13 + dy * 7 + gx * 3) % 11;
-        if (hash === 0) return '#c9a66b';
-        if (hash === 1) return '#f5e8cc';
-        return (gx + gy) % 2 === 0 ? '#e6ce9e' : '#dcc08c';
-      } else {
-        const shade = (gx * 7 + gy * 13) % 4;
-        const base = shade === 0 ? '#63c773' : shade === 1 ? '#59bd69' : shade === 2 ? '#6ed17e' : '#52b361';
-        const hash = Math.abs(dx * 17 + dy * 11 + gx * 5 + gy * 9) % 23;
-        if (hash === 3) return '#429e50';
-        if (hash === 7) return '#8ee89c';
-        if (shade === 3 && dx === 0 && dy === 7) return '#fef08a';
-        if (shade === 3 && dx === 1 && dy === 7) return '#f43f5e';
-        return base;
-      }
-    });
-  });
+  ctx.imageSmoothingEnabled = true;
 
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(tileSprite, Math.round(x - w / 2), Math.round(y), w, h);
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w / 2, y + h / 2);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x - w / 2, y + h / 2);
+  ctx.closePath();
+
+  if (isPath) {
+    const grad = ctx.createLinearGradient(x - w / 2, y, x + w / 2, y + h);
+    grad.addColorStop(0, '#f7e5be');
+    grad.addColorStop(1, '#e6c68a');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Piedritas suaves redondeadas estilo anime
+    ctx.fillStyle = 'rgba(180, 135, 75, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x - 6, y + h / 2, 3.5, 2, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(x + 7, y + h / 2 + 2, 2.5, 1.5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const shade = (gx * 7 + gy * 13) % 3;
+    const grad = ctx.createLinearGradient(x, y, x, y + h);
+    if (shade === 0) {
+      grad.addColorStop(0, '#7ce080');
+      grad.addColorStop(1, '#5ec966');
+    } else if (shade === 1) {
+      grad.addColorStop(0, '#73d978');
+      grad.addColorStop(1, '#54bf5c');
+    } else {
+      grad.addColorStop(0, '#85e889');
+      grad.addColorStop(1, '#66d16e');
+    }
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Detalles de hierba y florecitas anime deterministas
+    const hash = (gx * 31 + gy * 17) % 17;
+    if (hash === 3 || hash === 11) {
+      ctx.strokeStyle = '#3da346';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y + h / 2 + 2);
+      ctx.quadraticCurveTo(x - 6, y + h / 2 - 3, x - 8, y + h / 2 - 4);
+      ctx.moveTo(x - 2, y + h / 2 + 2);
+      ctx.quadraticCurveTo(x, y + h / 2 - 4, x + 2, y + h / 2 - 5);
+      ctx.stroke();
+    } else if (hash === 6) {
+      // Flor blanca/amarilla estilo Ghibli/Pokémon
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.arc(x + 3 + Math.cos(a) * 2.2, y + h / 2 + Math.sin(a) * 1.4, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(x + 3, y + h / 2, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.strokeStyle = isPath ? 'rgba(185, 145, 85, 0.25)' : 'rgba(45, 130, 55, 0.16)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
 }
 
 export function drawPineTree(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  const treeSprite = getPixelBuffer('ds_kanto_tree', 32, 40, (pctx) => {
-    // Sombra en el suelo
-    px(pctx, 8, 34, 16, 4, 'rgba(24, 48, 72, 0.28)');
-    // Tronco detallado
-    px(pctx, 12, 26, 8, 9, '#183048');
-    px(pctx, 13, 26, 6, 8, '#784830');
-    px(pctx, 13, 26, 2, 8, '#9c6244');
+  ctx.imageSmoothingEnabled = true;
 
-    // Copa frondosa estilo HGSS / Platino (3 niveles redondeados con luz y sombra)
-    const tiers = [
-      { cy: 22, rx: 13, ry: 7 },
-      { cy: 15, rx: 11, ry: 6 },
-      { cy: 8, rx: 8, ry: 5 },
-    ];
-    for (const t of tiers) {
-      for (let dy = -t.ry; dy <= t.ry; dy++) {
-        for (let dx = -t.rx; dx <= t.rx; dx++) {
-          const d = (dx * dx) / (t.rx * t.rx) + (dy * dy) / (t.ry * t.ry);
-          if (d <= 1.0) {
-            let col = '#2e9458';
-            if (d > 0.72) col = '#183828';
-            else if (dx < -2 && dy < 1) col = '#56c47e';
-            else if (dx > 3 || dy > 2) col = '#207342';
-            px(pctx, 16 + dx, t.cy + dy, 1, 1, col);
-          }
-        }
-      }
-    }
-  });
+  // Sombra suave proyectada
+  ctx.beginPath();
+  ctx.ellipse(x + 2, y + 7, 18, 9, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(15, 45, 25, 0.24)';
+  ctx.fill();
 
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(treeSprite, Math.round(x - 32), Math.round(y - 70), 64, 80);
+  // Tronco anime con degradado y trazo oscuro
+  const trunkGrad = ctx.createLinearGradient(x - 5, y - 10, x + 5, y + 6);
+  trunkGrad.addColorStop(0, '#a1623b');
+  trunkGrad.addColorStop(1, '#6b3b1e');
+  ctx.fillStyle = trunkGrad;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(x - 5, y - 10, 10, 16, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Copa frondosa estilo anime en 3 capas cel-shaded
+  const puffs = [
+    { dx: 0, dy: -14, rx: 19, ry: 12, c1: '#4ade80', c2: '#16a34a' },
+    { dx: 0, dy: -26, rx: 15, ry: 10, c1: '#6ee798', c2: '#22c55e' },
+    { dx: 0, dy: -36, rx: 10, ry: 8, c1: '#86efac', c2: '#22c55e' },
+  ];
+
+  for (const p of puffs) {
+    const grad = ctx.createRadialGradient(x - 4, y + p.dy - 3, 2, x, y + p.dy, p.rx);
+    grad.addColorStop(0, p.c1);
+    grad.addColorStop(1, p.c2);
+
+    ctx.beginPath();
+    ctx.ellipse(x + p.dx, y + p.dy, p.rx, p.ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Brillo especular estilo anime arriba a la izquierda
+    ctx.beginPath();
+    ctx.ellipse(x - p.rx * 0.32, y + p.dy - p.ry * 0.32, p.rx * 0.35, p.ry * 0.25, -0.3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fill();
+  }
+}
+
+function drawAnimeIsoBox(
+  ctx: CanvasRenderingContext2D,
+  top: { x: number; y: number },
+  right: { x: number; y: number },
+  bottom: { x: number; y: number },
+  left: { x: number; y: number },
+  height: number,
+  leftColor: string,
+  rightColor: string,
+  topColor: string
+) {
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+
+  // Cara izquierda (iluminada)
+  ctx.beginPath();
+  ctx.moveTo(left.x, left.y);
+  ctx.lineTo(bottom.x, bottom.y);
+  ctx.lineTo(bottom.x, bottom.y - height);
+  ctx.lineTo(left.x, left.y - height);
+  ctx.closePath();
+  ctx.fillStyle = leftColor;
+  ctx.fill();
+  ctx.stroke();
+
+  // Cara derecha (sombra cel-shaded)
+  ctx.beginPath();
+  ctx.moveTo(bottom.x, bottom.y);
+  ctx.lineTo(right.x, right.y);
+  ctx.lineTo(right.x, right.y - height);
+  ctx.lineTo(bottom.x, bottom.y - height);
+  ctx.closePath();
+  ctx.fillStyle = rightColor;
+  ctx.fill();
+  ctx.stroke();
+
+  // Techo
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y - height);
+  ctx.lineTo(right.x, right.y - height);
+  ctx.lineTo(bottom.x, bottom.y - height);
+  ctx.lineTo(left.x, left.y - height);
+  ctx.closePath();
+  ctx.fillStyle = topColor;
+  ctx.fill();
+  ctx.stroke();
 }
 
 export function drawDetailedBuilding(
   ctx: CanvasRenderingContext2D,
   item: BuildingCatalogItem,
   top: { x: number; y: number },
-  _right: { x: number; y: number },
+  right: { x: number; y: number },
   bottom: { x: number; y: number },
-  _left: { x: number; y: number },
+  left: { x: number; y: number },
   timeMs: number
 ) {
-  const cx = Math.round((top.x + bottom.x) / 2);
-  const bottomY = Math.round(bottom.y);
-  ctx.imageSmoothingEnabled = false;
+  ctx.imageSmoothingEnabled = true;
+  const cx = (top.x + bottom.x) / 2;
+  const cy = (top.y + bottom.y) / 2;
 
-  const local = getLocalSprite(`buildings/${item.id}.png`);
-  if (local) {
-    const footprintW = item.width * 64;
-    const scale = footprintW / local.naturalWidth;
-    const drawW = Math.round(local.naturalWidth * scale);
-    const drawH = Math.round(local.naturalHeight * scale);
-    ctx.drawImage(local, Math.round(cx - drawW / 2), Math.round(bottomY - drawH + 4), drawW, drawH);
-    return;
-  }
+  // Sombra suave anime bajo la estructura
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y + 5);
+  ctx.lineTo(right.x + 8, right.y + 5);
+  ctx.lineTo(bottom.x, bottom.y + 8);
+  ctx.lineTo(left.x - 8, left.y + 5);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(15, 45, 25, 0.25)';
+  ctx.fill();
 
   if (item.id === 'pokemon_center') {
-    const spr = getPixelBuffer('ds_kanto_pokecenter', 64, 64, (pctx) => {
-      fillPixelDiamond(pctx, 32, 31, 31, 15, () => 'rgba(24, 48, 72, 0.25)');
-      drawPixelIsoBox(pctx, 32, 60, 29, 14, 17, '#f8fafc', '#cbd5e1', '#e11d48');
-      drawPixelIsoBox(pctx, 32, 60, 29, 14, 4, '#be123c', '#881337', '#e11d48');
-      fillPixelDiamond(pctx, 32, 11, 26, 13, (dx, dy) => {
-        const edge = Math.abs(dx) / 26 + Math.abs(dy - 12.5) / 13;
-        if (edge > 0.89) return '#881337';
-        return dx < -4 ? '#fb7185' : '#e11d48';
-      });
-      // Claraboya y cartel P.C.
-      px(pctx, 25, 18, 14, 6, '#881337');
-      px(pctx, 26, 19, 12, 4, '#ffffff');
-      px(pctx, 28, 20, 8, 2, '#7dd3fc');
-      // Puerta automática azul
-      px(pctx, 15, 43, 8, 10, '#183048');
-      px(pctx, 16, 44, 6, 8, '#38bdf8');
-      px(pctx, 17, 45, 2, 6, '#e0f2fe');
-      // Ventana lateral
-      px(pctx, 41, 42, 9, 6, '#183048');
-      px(pctx, 42, 43, 7, 4, '#38bdf8');
-      // Emblema Poké Ball frontal
-      px(pctx, 16, 33, 7, 7, '#183048');
-      px(pctx, 17, 34, 5, 2, '#e11d48');
-      px(pctx, 17, 37, 5, 2, '#ffffff');
-    });
-    ctx.drawImage(spr, cx - 64, bottomY - 122, 128, 128);
+    const wallH = 34;
+    drawAnimeIsoBox(ctx, top, right, bottom, left, wallH, '#ffffff', '#e2e8f0', '#f43f5e');
+    // Franja roja inferior
+    drawAnimeIsoBox(ctx, top, right, bottom, left, 8, '#f43f5e', '#be123c', '#f43f5e');
+
+    // Cúpula roja redondeada estilo anime
+    const domeGrad = ctx.createLinearGradient(left.x, top.y - wallH - 16, right.x, bottom.y - wallH);
+    domeGrad.addColorStop(0, '#fb7185');
+    domeGrad.addColorStop(0.5, '#f43f5e');
+    domeGrad.addColorStop(1, '#be123c');
+
+    ctx.beginPath();
+    ctx.moveTo(left.x - 2, left.y - wallH);
+    ctx.quadraticCurveTo(cx, top.y - wallH - 22, right.x + 2, right.y - wallH);
+    ctx.lineTo(bottom.x, bottom.y - wallH + 2);
+    ctx.closePath();
+    ctx.fillStyle = domeGrad;
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Claraboya cristalina superior
+    ctx.beginPath();
+    ctx.ellipse(cx, cy - wallH - 10, 17, 8.5, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fill();
+    ctx.stroke();
+
+    // Puerta automática de cristal con reflejo anime
+    const doorX = (left.x + bottom.x) / 2;
+    const doorY = (left.y + bottom.y) / 2;
+    const doorGrad = ctx.createLinearGradient(doorX - 9, doorY - 22, doorX + 9, doorY + 4);
+    doorGrad.addColorStop(0, '#7dd3fc');
+    doorGrad.addColorStop(1, '#0284c7');
+    ctx.fillStyle = doorGrad;
+    ctx.beginPath();
+    ctx.moveTo(doorX - 9, doorY - 4.5);
+    ctx.lineTo(doorX + 9, doorY + 4.5);
+    ctx.lineTo(doorX + 9, doorY - 15);
+    ctx.lineTo(doorX - 9, doorY - 24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Emblema Poké Ball brillante sobre la entrada
+    const embX = doorX;
+    const embY = doorY - wallH - 2;
+    ctx.beginPath();
+    ctx.arc(embX, embY, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(embX, embY, 9, Math.PI, 0);
+    ctx.fillStyle = '#ef4444';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(embX, embY, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(embX, embY, 3, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.stroke();
     return;
   }
 
   if (item.id === 'oak_lab') {
-    const frame = Math.floor(timeMs / 250) % 2;
-    const spr = getPixelBuffer(`ds_kanto_oak_lab_${frame}`, 64, 64, (pctx) => {
-      fillPixelDiamond(pctx, 32, 31, 31, 15, () => 'rgba(24, 48, 72, 0.25)');
-      drawPixelIsoBox(pctx, 32, 60, 29, 14, 17, '#fef3c7', '#fde68a', '#ea580c');
-      for (let step = 0; step < 7; step++) {
-        const hw = 28 - step * 3;
-        const hh = 14 - Math.floor(step * 1.5);
-        fillPixelDiamond(pctx, 32, 14 - step, hw, hh, (dx, dy) => {
-          const edge = Math.abs(dx) / hw + Math.abs(dy - hh + 0.5) / hh;
-          if (edge > 0.88) return '#7c2d12';
-          return dx < 0 ? '#f97316' : '#c2410c';
-        });
-      }
-      px(pctx, 15, 43, 8, 10, '#451a03');
-      px(pctx, 16, 44, 6, 8, '#92400e');
-      px(pctx, 41, 42, 8, 6, '#451a03');
-      px(pctx, 42, 43, 6, 4, '#7dd3fc');
-      // Molino de viento de Pueblo Paleta animado
-      px(pctx, 36, 5, 2, 10, '#451a03');
-      if (frame === 0) {
-        px(pctx, 31, 6, 12, 2, '#ffffff');
-        px(pctx, 36, 1, 2, 12, '#ffffff');
-      } else {
-        px(pctx, 32, 2, 2, 2, '#ffffff');
-        px(pctx, 34, 4, 2, 2, '#ffffff');
-        px(pctx, 38, 8, 2, 2, '#ffffff');
-        px(pctx, 40, 10, 2, 2, '#ffffff');
-        px(pctx, 40, 2, 2, 2, '#ffffff');
-        px(pctx, 38, 4, 2, 2, '#ffffff');
-        px(pctx, 34, 8, 2, 2, '#ffffff');
-        px(pctx, 32, 10, 2, 2, '#ffffff');
-      }
-      px(pctx, 36, 6, 2, 2, '#ef4444');
-    });
-    ctx.drawImage(spr, cx - 64, bottomY - 122, 128, 128);
+    const wallH = 32;
+    drawAnimeIsoBox(ctx, top, right, bottom, left, wallH, '#fffbeb', '#fde68a', '#f97316');
+
+    // Tejado a dos aguas estilo anime
+    const ridgeLeft = { x: (top.x + left.x) / 2, y: (top.y + left.y) / 2 - wallH - 16 };
+    const ridgeRight = { x: (right.x + bottom.x) / 2, y: (right.y + bottom.y) / 2 - wallH - 16 };
+
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(left.x - 2, left.y - wallH);
+    ctx.lineTo(bottom.x, bottom.y - wallH + 2);
+    ctx.lineTo(ridgeRight.x, ridgeRight.y);
+    ctx.lineTo(ridgeLeft.x, ridgeLeft.y);
+    ctx.closePath();
+    ctx.fillStyle = '#fb923c';
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(top.x, top.y - wallH - 2);
+    ctx.lineTo(right.x + 2, right.y - wallH);
+    ctx.lineTo(ridgeRight.x, ridgeRight.y);
+    ctx.lineTo(ridgeLeft.x, ridgeLeft.y);
+    ctx.closePath();
+    ctx.fillStyle = '#ea580c';
+    ctx.fill();
+    ctx.stroke();
+
+    // Puerta de madera
+    const doorX = (left.x + bottom.x) / 2;
+    const doorY = (left.y + bottom.y) / 2;
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.moveTo(doorX - 8, doorY - 4);
+    ctx.lineTo(doorX + 8, doorY + 4);
+    ctx.lineTo(doorX + 8, doorY - 15);
+    ctx.lineTo(doorX - 8, doorY - 23);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Molino de Pueblo Paleta girando suavemente
+    const hubX = cx + 10;
+    const hubY = cy - wallH - 18;
+    ctx.beginPath();
+    ctx.moveTo(hubX, hubY);
+    ctx.lineTo(hubX, hubY + 14);
+    ctx.stroke();
+
+    const angle = timeMs / 800;
+    for (let i = 0; i < 4; i++) {
+      const a = angle + (i * Math.PI) / 2;
+      ctx.save();
+      ctx.translate(hubX, hubY);
+      ctx.rotate(a);
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(-2, -16, 4, 15, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(hubX, hubY, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#ef4444';
+    ctx.fill();
+    ctx.stroke();
     return;
   }
 
-  // Hábitats y decoraciones 1x1: parcela pixelada + sprite oficial de objeto de PokéAPI
-  const baseTile = getPixelBuffer(`habitat_base_${item.id}`, 32, 32, (pctx) => {
-    fillPixelDiamond(pctx, 16, 15, 16, 8, (dx, dy) => {
-      const edge = Math.abs(dx) / 16 + Math.abs(dy - 7.5) / 8;
-      if (edge > 0.9) return item.trimColor;
-      return item.wallColor;
-    });
-  });
-  ctx.drawImage(baseTile, cx - 32, bottomY - 62, 64, 64);
+  // Hábitats y decoraciones 1x1 en estilo anime cel-shaded
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y);
+  ctx.lineTo(right.x, right.y);
+  ctx.lineTo(bottom.x, bottom.y);
+  ctx.lineTo(left.x, left.y);
+  ctx.closePath();
+  ctx.fillStyle = item.wallColor;
+  ctx.fill();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
 
-  const itemUrl = PLATINUM_ITEM_SPRITES[item.id] ?? PLATINUM_ITEM_SPRITES.pokeball_statue;
-  const itemImg = loadSprite(`item:${item.id}`, itemUrl);
-  if (itemImg) {
-    ctx.drawImage(itemImg, cx - 18, bottomY - 46, 36, 36);
+  if (item.id === 'squirtle_pond') {
+    const waterGrad = ctx.createRadialGradient(cx - 4, cy - 2, 2, cx, cy, 22);
+    waterGrad.addColorStop(0, '#7dd3fc');
+    waterGrad.addColorStop(1, '#0284c7');
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 22, 11, 0, 0, Math.PI * 2);
+    ctx.fillStyle = waterGrad;
+    ctx.fill();
+    ctx.stroke();
+
+    const wave = 5 + ((timeMs / 90) % 11);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, wave, wave * 0.5, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    return;
   }
+
+  if (item.id === 'charmander_rock') {
+    // Roca volcánica anime
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, cy + 4);
+    ctx.lineTo(cx - 8, cy - 14);
+    ctx.lineTo(cx + 6, cy - 16);
+    ctx.lineTo(cx + 16, cy + 2);
+    ctx.closePath();
+    ctx.fillStyle = '#9a3412';
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+
+  if (item.id === 'pokeball_statue') {
+    // Pedestal y esfera Poké Ball brillante
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 2, 14, 7, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fill();
+    ctx.stroke();
+
+    const by = cy - 12;
+    ctx.beginPath();
+    ctx.arc(cx, by, 12, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, by, 12, Math.PI, 0);
+    ctx.fillStyle = '#ef4444';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, by, 12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, by);
+    ctx.lineTo(cx + 12, by);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, by, 4, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.stroke();
+    return;
+  }
+
+  // Arbustos y flores anime para claros de Bulbasaur / Pikachu / Snorlax
+  ctx.beginPath();
+  ctx.ellipse(cx - 6, cy - 2, 9, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 6, cy - 1, 8, 5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#22c55e';
+  ctx.fill();
+  ctx.stroke();
 }
 
 export function drawCharacterSprite(
@@ -312,71 +457,140 @@ export function drawCharacterSprite(
   pos: { x: number; y: number },
   timeMs: number
 ) {
-  const pxX = Math.round(pos.x);
-  const pxY = Math.round(pos.y);
-  const stepFrame = Math.floor(timeMs / 180) % 2;
+  ctx.imageSmoothingEnabled = true;
+  const bob = Math.abs(Math.sin(timeMs / 160)) * 3.5;
   const facingLeft = char.targetX < char.x;
 
-  ctx.imageSmoothingEnabled = false;
-  px(ctx, pxX - 8, pxY + 6, 16, 4, 'rgba(24, 48, 72, 0.3)');
+  // Sombra suave en el suelo
+  ctx.beginPath();
+  ctx.ellipse(pos.x, pos.y + 8, 11, 5.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+  ctx.fill();
 
-  const platinumUrl = KANTO_PLATINUM_SPRITES[char.id];
-  const pokemonImg = platinumUrl ? loadSprite(`plat:${char.id}`, platinumUrl) : null;
+  const artworkUrl = KANTO_ANIME_ARTWORKS[char.id];
+  const artworkImg = artworkUrl ? loadArtwork(`anime:${char.id}`, artworkUrl) : null;
 
-  if (pokemonImg) {
+  if (artworkImg) {
+    // Artwork oficial de anime de Kanto (Bulbasaur, Charmander, Squirtle, Pikachu, Snorlax)
+    const size = char.id === 'snorlax' ? 58 : 48;
     ctx.save();
-    ctx.translate(pxX, pxY + 8 - stepFrame * 2);
+    ctx.translate(pos.x, pos.y + 8 - bob);
+    // Los artworks oficiales miran ligeramente a la izquierda; volteamos si va a la derecha
     if (!facingLeft) ctx.scale(-1, 1);
-    ctx.drawImage(pokemonImg, -28, -56, 56, 56);
+    ctx.drawImage(artworkImg, -size / 2, -size, size, size);
     ctx.restore();
   } else {
-    // Sprite pixel-art 16x24 de Enfermera Joy y Prof. Oak
-    const npcSpr = getPixelBuffer(`kanto_npc_${char.id}_${stepFrame}`, 16, 24, (pctx) => {
-      px(pctx, 4, 2, 8, 19, '#183048');
-      px(pctx, 3, 4, 10, 13, '#183048');
-      if (char.id === 'nurse_joy') {
-        px(pctx, 5, 1, 6, 3, '#ffffff');
-        px(pctx, 7, 2, 2, 1, '#ec4899');
-        px(pctx, 4, 4, 8, 3, '#f472b6');
-        px(pctx, 3, 6, 2, 4, '#f472b6');
-        px(pctx, 11, 6, 2, 4, '#f472b6');
-      } else {
-        px(pctx, 4, 3, 8, 3, '#78716c'); // pelo castaño-gris Prof. Oak
-      }
-      px(pctx, 5, 6, 6, 5, '#fed7aa');
-      px(pctx, 6, 8, 1, 2, '#183048');
-      px(pctx, 9, 8, 1, 2, '#183048');
-      if (char.id === 'nurse_joy') {
-        px(pctx, 4, 11, 8, 7, '#fbcfe8');
-        px(pctx, 6, 12, 4, 6, '#ffffff');
-      } else {
-        px(pctx, 4, 11, 8, 7, '#f8fafc'); // bata blanca Prof. Oak
-        px(pctx, 7, 11, 2, 5, '#991b1b'); // polo rojo
-      }
-      px(pctx, 5, stepFrame === 0 ? 18 : 19, 2, stepFrame === 0 ? 3 : 2, '#1e293b');
-      px(pctx, 9, stepFrame === 0 ? 19 : 18, 2, stepFrame === 0 ? 2 : 3, '#1e293b');
-    });
-    ctx.drawImage(npcSpr, pxX - 16, pxY - 38, 32, 48);
+    // Personajes Chibi-Anime dibujados con trazo limpio (Enfermera Joy y Prof. Oak)
+    const yBase = pos.y - bob;
+    const step = Math.sin(timeMs / 160) * 2.5;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.6;
+
+    // Zapatos
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.ellipse(pos.x - 4, yBase + 5 + step, 3, 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(pos.x + 4, yBase + 5 - step, 3, 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cuerpo / Bata anime
+    ctx.fillStyle = char.id === 'nurse_joy' ? '#fbcfe8' : '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(pos.x - 8, yBase - 11, 16, 15, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Detalle interior (delantal blanco de Joy o polo rojo de Oak)
+    ctx.fillStyle = char.id === 'nurse_joy' ? '#ffffff' : '#dc2626';
+    ctx.beginPath();
+    ctx.roundRect(pos.x - 3, yBase - 10, 6, 12, 2);
+    ctx.fill();
+
+    // Cabeza anime grande y expresiva
+    ctx.fillStyle = '#fed7aa';
+    ctx.beginPath();
+    ctx.arc(pos.x, yBase - 20, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ojos grandes estilo anime con brillo blanco
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.ellipse(pos.x - 3.5, yBase - 19, 1.5, 2.3, 0, 0, Math.PI * 2);
+    ctx.ellipse(pos.x + 3.5, yBase - 19, 1.5, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(pos.x - 4, yBase - 20, 0.8, 0, Math.PI * 2);
+    ctx.arc(pos.x + 3, yBase - 20, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sonrisa
+    ctx.beginPath();
+    ctx.arc(pos.x, yBase - 16, 2, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+
+    // Peinado característico anime
+    if (char.id === 'nurse_joy') {
+      // Bucles laterales rosas + cofia
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(pos.x - 9, yBase - 17, 4.5, 0, Math.PI * 2);
+      ctx.arc(pos.x + 9, yBase - 17, 4.5, 0, Math.PI * 2);
+      ctx.arc(pos.x, yBase - 24, 9.5, Math.PI, 0);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(pos.x - 6, yBase - 33, 12, 6, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ec4899';
+      ctx.fillRect(pos.x - 1, yBase - 31.5, 2, 3);
+    } else {
+      // Pelo castaño-gris despeinado del Prof. Oak
+      ctx.fillStyle = '#78716c';
+      ctx.beginPath();
+      ctx.arc(pos.x, yBase - 23, 10, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
-  // Etiqueta estilo cuadro de texto Pokémon Platino
-  ctx.font = 'bold 10px monospace';
+  // Etiqueta flotante limpia
+  ctx.font = 'bold 11px system-ui, sans-serif';
   ctx.textAlign = 'center';
-  const textW = Math.ceil(ctx.measureText(char.name).width) + 10;
-  const tagX = Math.round(pxX - textW / 2);
-  const tagY = pxY - 52;
-  ctx.fillStyle = '#183048';
-  ctx.fillRect(tagX - 1, tagY - 1, textW + 2, 15);
-  ctx.fillStyle = '#f8f8f0';
-  ctx.fillRect(tagX, tagY, textW, 13);
-  ctx.fillStyle = '#183048';
-  ctx.fillText(char.name, pxX, tagY + 10);
+  const textW = ctx.measureText(char.name).width + 12;
+  ctx.fillStyle = 'rgba(24, 48, 72, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(pos.x - textW / 2, pos.y - 58, textW, 17, 8);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(char.name, pos.x, pos.y - 46);
 }
 
 export function drawPixelCoinBadge(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  ctx.imageSmoothingEnabled = false;
-  const coinImg = loadSprite('item:amulet-coin', PLATINUM_ITEM_SPRITES.coin);
-  if (coinImg) {
-    ctx.drawImage(coinImg, Math.round(x - 16), Math.round(y - 16), 32, 32);
-  }
+  ctx.imageSmoothingEnabled = true;
+
+  // Moneda dorada brillante estilo anime cel-shaded
+  const grad = ctx.createRadialGradient(x - 4, y - 4, 2, x, y, 15);
+  grad.addColorStop(0, '#fef08a');
+  grad.addColorStop(0.6, '#facc15');
+  grad.addColorStop(1, '#ca8a04');
+
+  ctx.beginPath();
+  ctx.arc(x, y, 15, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.strokeStyle = '#183048';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#713f12';
+  ctx.font = '900 15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('₽', x, y + 1);
 }
