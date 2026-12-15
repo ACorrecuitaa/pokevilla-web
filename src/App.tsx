@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BUILDING_CATALOG, getCatalogItem } from './data/catalog';
+import {
+  drawCharacterSprite,
+  drawDetailedBuilding,
+  drawIsoTile,
+  drawPineTree,
+} from './graphics/pixelArt';
 import type { BuildingCatalogItem, GameState, PlacedBuilding } from './types/game';
 
 const GRID_SIZE = 16;
@@ -18,7 +24,7 @@ const INITIAL_STATE: GameState = {
       catalogId: 'pokemon_center',
       gridX: 6,
       gridY: 6,
-      lastCollectedAt: Date.now() - 10000, // listo para recoger al entrar
+      lastCollectedAt: Date.now() - 10000,
     },
   ],
   characters: [
@@ -66,7 +72,7 @@ export function App() {
   const [now, setNow] = useState(() => Date.now());
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const cameraRef = useRef({ x: 0, y: 120, zoom: 1.15 });
+  const cameraRef = useRef({ x: 0, y: 120, zoom: 1.25 });
   const dragRef = useRef({ dragging: false, moved: false, startX: 0, startY: 0, camX: 0, camY: 0 });
   const stateRef = useRef(gameState);
   stateRef.current = gameState;
@@ -115,7 +121,7 @@ export function App() {
   }, []);
 
   const isAreaFree = (gx: number, gy: number, w: number, h: number, buildings: PlacedBuilding[]) => {
-    if (gx < 0 || gy < 0 || gx + w > GRID_SIZE || gy + h > GRID_SIZE) return false;
+    if (gx < 1 || gy < 1 || gx + w > GRID_SIZE - 1 || gy + h > GRID_SIZE - 1) return false;
     for (const b of buildings) {
       const item = getCatalogItem(b.catalogId);
       if (!item) continue;
@@ -130,7 +136,7 @@ export function App() {
     // Modo construcción
     if (selectedToBuild) {
       if (!isAreaFree(gx, gy, selectedToBuild.width, selectedToBuild.height, gameState.buildings)) {
-        showToast('¡Espacio ocupado o fuera del terreno!');
+        showToast('¡Espacio ocupado o demasiado cerca del bosque!');
         return;
       }
       if (gameState.pokecuartos < selectedToBuild.costPokecuartos) {
@@ -238,31 +244,47 @@ export function App() {
       const current = stateRef.current;
       const currentTime = Date.now();
 
-      // Cielo de fondo
-      ctx.fillStyle = '#38bdf8';
+      // Fondo degradado cielo / bosque lejano
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0, '#1e3a5f');
+      skyGrad.addColorStop(0.45, '#38bdf8');
+      skyGrad.addColorStop(1, '#14532d');
+      ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, width, height);
 
       ctx.save();
       ctx.translate(width / 2 + cam.x, cam.y);
       ctx.scale(cam.zoom, cam.zoom);
 
-      // Dibujar cuadrícula de terreno
+      // Base de tierra bajo la isla isométrica (relieve 3D del terreno)
+      const cornerRight = gridToIso(GRID_SIZE, 0);
+      const cornerBottom = gridToIso(GRID_SIZE, GRID_SIZE);
+      const cornerLeft = gridToIso(0, GRID_SIZE);
+
+      ctx.beginPath();
+      ctx.moveTo(cornerLeft.x, cornerLeft.y);
+      ctx.lineTo(cornerBottom.x, cornerBottom.y);
+      ctx.lineTo(cornerBottom.x, cornerBottom.y + 18);
+      ctx.lineTo(cornerLeft.x, cornerLeft.y + 18);
+      ctx.closePath();
+      ctx.fillStyle = '#92400e';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cornerBottom.x, cornerBottom.y);
+      ctx.lineTo(cornerRight.x, cornerRight.y);
+      ctx.lineTo(cornerRight.x, cornerRight.y + 18);
+      ctx.lineTo(cornerBottom.x, cornerBottom.y + 18);
+      ctx.closePath();
+      ctx.fillStyle = '#78350f';
+      ctx.fill();
+
+      // Dibujar cuadrícula de terreno con textura pixel-art
       for (let gx = 0; gx < GRID_SIZE; gx++) {
         for (let gy = 0; gy < GRID_SIZE; gy++) {
           const pos = gridToIso(gx, gy);
           const isPath = gx === 5 || gy === 8;
-          ctx.beginPath();
-          ctx.moveTo(pos.x, pos.y);
-          ctx.lineTo(pos.x + TILE_W / 2, pos.y + TILE_H / 2);
-          ctx.lineTo(pos.x, pos.y + TILE_H);
-          ctx.lineTo(pos.x - TILE_W / 2, pos.y + TILE_H / 2);
-          ctx.closePath();
-
-          ctx.fillStyle = isPath ? '#e7d5a8' : (gx + gy) % 2 === 0 ? '#4ade80' : '#22c55e';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(0,0,0,0.12)';
-          ctx.lineWidth = 1;
-          ctx.stroke();
+          drawIsoTile(ctx, pos.x, pos.y, TILE_W, TILE_H, gx, gy, isPath);
         }
       }
 
@@ -290,103 +312,92 @@ export function App() {
         }
       }
 
-      // Ordenar edificios por profundidad isométrica
-      const sortedBuildings = [...current.buildings].sort(
-        (a, b) => a.gridX + a.gridY - (b.gridX + b.gridY)
-      );
+      // Lista unificada de elementos con profundidad (árboles del perímetro + edificios + personajes)
+      type Renderable =
+        | { kind: 'tree'; depth: number; x: number; y: number }
+        | { kind: 'building'; depth: number; building: PlacedBuilding }
+        | { kind: 'character'; depth: number; char: (typeof current.characters)[number] };
 
-      for (const b of sortedBuildings) {
-        const item = getCatalogItem(b.catalogId);
-        if (!item) continue;
+      const renderList: Renderable[] = [];
 
-        const top = gridToIso(b.gridX, b.gridY);
-        const right = gridToIso(b.gridX + item.width, b.gridY);
-        const bottom = gridToIso(b.gridX + item.width, b.gridY + item.height);
-        const left = gridToIso(b.gridX, b.gridY + item.height);
-        const wallHeight = item.category === 'habitat' ? 12 : 34;
-
-        // Cara izquierda
-        ctx.beginPath();
-        ctx.moveTo(left.x, left.y);
-        ctx.lineTo(bottom.x, bottom.y);
-        ctx.lineTo(bottom.x, bottom.y - wallHeight);
-        ctx.lineTo(left.x, left.y - wallHeight);
-        ctx.closePath();
-        ctx.fillStyle = item.wallColor;
-        ctx.fill();
-        ctx.strokeStyle = '#1e293b';
-        ctx.stroke();
-
-        // Cara derecha (sombreada)
-        ctx.beginPath();
-        ctx.moveTo(bottom.x, bottom.y);
-        ctx.lineTo(right.x, right.y);
-        ctx.lineTo(right.x, right.y - wallHeight);
-        ctx.lineTo(bottom.x, bottom.y - wallHeight);
-        ctx.closePath();
-        ctx.fillStyle = item.trimColor;
-        ctx.fill();
-        ctx.stroke();
-
-        // Techo
-        ctx.beginPath();
-        ctx.moveTo(top.x, top.y - wallHeight);
-        ctx.lineTo(right.x, right.y - wallHeight);
-        ctx.lineTo(bottom.x, bottom.y - wallHeight);
-        ctx.lineTo(left.x, left.y - wallHeight);
-        ctx.closePath();
-        ctx.fillStyle = item.roofColor;
-        ctx.fill();
-        ctx.stroke();
-
-        // Icono flotante si está listo para recaudar
-        const ready = (currentTime - b.lastCollectedAt) / 1000 >= item.cycleSeconds;
-        if (ready) {
-          const bounce = Math.sin(currentTime / 200) * 4;
-          const centerX = (top.x + bottom.x) / 2;
-          const centerY = top.y - wallHeight - 16 + bounce;
-
-          ctx.beginPath();
-          ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
-          ctx.fillStyle = '#facc15';
-          ctx.fill();
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#854d0e';
-          ctx.stroke();
-
-          ctx.fillStyle = '#713f12';
-          ctx.font = 'bold 13px sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('₽', centerX, centerY + 1);
+      // Pinos en el borde exterior del mapa (dejando paso en los caminos)
+      for (let i = 0; i < GRID_SIZE; i++) {
+        if (i !== 5) {
+          const pTop = gridToIso(i + 0.5, 0.5);
+          renderList.push({ kind: 'tree', depth: i + 0.5, x: pTop.x, y: pTop.y });
+          const pBot = gridToIso(i + 0.5, GRID_SIZE - 0.5);
+          renderList.push({ kind: 'tree', depth: i + GRID_SIZE, x: pBot.x, y: pBot.y });
+        }
+        if (i !== 8 && i > 0 && i < GRID_SIZE - 1) {
+          const pLeft = gridToIso(0.5, i + 0.5);
+          renderList.push({ kind: 'tree', depth: i + 0.5, x: pLeft.x, y: pLeft.y });
+          const pRight = gridToIso(GRID_SIZE - 0.5, i + 0.5);
+          renderList.push({ kind: 'tree', depth: GRID_SIZE + i, x: pRight.x, y: pRight.y });
         }
       }
 
-      // Dibujar personajes y Pokémon paseando
+      for (const b of current.buildings) {
+        const item = getCatalogItem(b.catalogId);
+        const w = item ? item.width : 1;
+        const h = item ? item.height : 1;
+        renderList.push({
+          kind: 'building',
+          depth: b.gridX + w * 0.5 + b.gridY + h * 0.5,
+          building: b,
+        });
+      }
+
       for (const char of current.characters) {
-        const pos = gridToIso(char.x, char.y);
-        // Sombra
-        ctx.beginPath();
-        ctx.ellipse(pos.x, pos.y + 8, 8, 4, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.3)';
-        ctx.fill();
+        renderList.push({
+          kind: 'character',
+          depth: char.x + char.y,
+          char,
+        });
+      }
 
-        // Cuerpo pixel-style
-        ctx.fillStyle = char.spriteColor;
-        ctx.fillRect(pos.x - 6, pos.y - 10, 12, 16);
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(pos.x - 6, pos.y - 10, 12, 16);
+      renderList.sort((a, b) => a.depth - b.depth);
 
-        // Detalle superior
-        ctx.fillStyle = char.accentColor;
-        ctx.fillRect(pos.x - 4, pos.y - 13, 8, 4);
+      for (const entry of renderList) {
+        if (entry.kind === 'tree') {
+          drawPineTree(ctx, entry.x, entry.y);
+        } else if (entry.kind === 'building') {
+          const b = entry.building;
+          const item = getCatalogItem(b.catalogId);
+          if (!item) continue;
 
-        // Etiqueta de nombre
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 9px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(char.name, pos.x, pos.y - 18);
+          const top = gridToIso(b.gridX, b.gridY);
+          const right = gridToIso(b.gridX + item.width, b.gridY);
+          const bottom = gridToIso(b.gridX + item.width, b.gridY + item.height);
+          const left = gridToIso(b.gridX, b.gridY + item.height);
+
+          drawDetailedBuilding(ctx, item, top, right, bottom, left, currentTime);
+
+          // Icono flotante si está listo para recaudar
+          const ready = (currentTime - b.lastCollectedAt) / 1000 >= item.cycleSeconds;
+          if (ready) {
+            const wallHeight = item.category === 'habitat' ? 14 : 44;
+            const bounce = Math.sin(currentTime / 200) * 4;
+            const centerX = (top.x + bottom.x) / 2;
+            const centerY = top.y - wallHeight - 10 + bounce;
+
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 14, 0, Math.PI * 2);
+            ctx.fillStyle = '#facc15';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#713f12';
+            ctx.stroke();
+
+            ctx.fillStyle = '#713f12';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('₽', centerX, centerY + 1);
+          }
+        } else if (entry.kind === 'character') {
+          const pos = gridToIso(entry.char.x, entry.char.y);
+          drawCharacterSprite(ctx, entry.char, pos, currentTime);
+        }
       }
 
       ctx.restore();
@@ -442,7 +453,7 @@ export function App() {
 
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     const factor = e.deltaY < 0 ? 1.1 : 0.9;
-    cameraRef.current.zoom = Math.min(2.2, Math.max(0.6, cameraRef.current.zoom * factor));
+    cameraRef.current.zoom = Math.min(2.4, Math.max(0.65, cameraRef.current.zoom * factor));
   };
 
   const readyCount = gameState.buildings.filter((b) => {
@@ -467,8 +478,8 @@ export function App() {
         display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none', gap: 8, flexWrap: 'wrap'
       }}>
         <div style={{
-          background: 'rgba(15, 23, 42, 0.88)', color: '#fff', padding: '10px 16px',
-          borderRadius: 14, display: 'flex', gap: 16, alignItems: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+          background: 'rgba(15, 23, 42, 0.9)', color: '#fff', padding: '10px 16px',
+          borderRadius: 14, display: 'flex', gap: 16, alignItems: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
           border: '2px solid #facc15', pointerEvents: 'auto'
         }}>
           <div style={{ fontWeight: 800, fontSize: 16, color: '#facc15' }}>PokéVilla</div>
