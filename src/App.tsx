@@ -5,6 +5,7 @@ import {
   drawDetailedBuilding,
   drawIsoTile,
   drawPineTree,
+  drawPixelCoinBadge,
 } from './graphics/pixelArt';
 import type { BuildingCatalogItem, GameState, PlacedBuilding } from './types/game';
 
@@ -229,7 +230,7 @@ export function App() {
     }
   };
 
-  // Renderizado del Canvas Isométrico
+  // Renderizado del Canvas Isométrico 100% Pixel-Art
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -244,6 +245,8 @@ export function App() {
       const current = stateRef.current;
       const currentTime = Date.now();
 
+      ctx.imageSmoothingEnabled = false;
+
       // Fondo degradado cielo / bosque lejano
       const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
       skyGrad.addColorStop(0, '#1e3a5f');
@@ -253,8 +256,9 @@ export function App() {
       ctx.fillRect(0, 0, width, height);
 
       ctx.save();
-      ctx.translate(width / 2 + cam.x, cam.y);
+      ctx.translate(Math.round(width / 2 + cam.x), Math.round(cam.y));
       ctx.scale(cam.zoom, cam.zoom);
+      ctx.imageSmoothingEnabled = false;
 
       // Base de tierra bajo la isla isométrica (relieve 3D del terreno)
       const cornerRight = gridToIso(GRID_SIZE, 0);
@@ -279,7 +283,7 @@ export function App() {
       ctx.fillStyle = '#78350f';
       ctx.fill();
 
-      // Dibujar cuadrícula de terreno con textura pixel-art
+      // Dibujar cuadrícula de terreno con sprites pixel-art
       for (let gx = 0; gx < GRID_SIZE; gx++) {
         for (let gy = 0; gy < GRID_SIZE; gy++) {
           const pos = gridToIso(gx, gy);
@@ -372,27 +376,14 @@ export function App() {
 
           drawDetailedBuilding(ctx, item, top, right, bottom, left, currentTime);
 
-          // Icono flotante si está listo para recaudar
+          // Moneda sprite 100% pixel-art si está listo para recaudar
           const ready = (currentTime - b.lastCollectedAt) / 1000 >= item.cycleSeconds;
           if (ready) {
             const wallHeight = item.category === 'habitat' ? 14 : 44;
-            const bounce = Math.sin(currentTime / 200) * 4;
+            const bounce = Math.round(Math.sin(currentTime / 200) * 3);
             const centerX = (top.x + bottom.x) / 2;
             const centerY = top.y - wallHeight - 10 + bounce;
-
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, 14, 0, Math.PI * 2);
-            ctx.fillStyle = '#facc15';
-            ctx.fill();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = '#713f12';
-            ctx.stroke();
-
-            ctx.fillStyle = '#713f12';
-            ctx.font = 'bold 14px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('₽', centerX, centerY + 1);
+            drawPixelCoinBadge(ctx, centerX, centerY);
           }
         } else if (entry.kind === 'character') {
           const pos = gridToIso(entry.char.x, entry.char.y);
@@ -409,9 +400,11 @@ export function App() {
   }, [selectedToBuild, hoverTile]);
 
   const screenToGrid = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    const rect = canvas ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth };
     const cam = cameraRef.current;
-    const worldX = (clientX - window.innerWidth / 2 - cam.x) / cam.zoom;
-    const worldY = (clientY - cam.y) / cam.zoom;
+    const worldX = (clientX - rect.left - rect.width / 2 - cam.x) / cam.zoom;
+    const worldY = (clientY - rect.top - cam.y) / cam.zoom;
     return isoToGrid(worldX, worldY);
   };
 
@@ -462,14 +455,14 @@ export function App() {
   }).length;
 
   return (
-    <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative', fontFamily: 'system-ui, sans-serif', userSelect: 'none' }}>
+    <div style={{ width: '100vw', height: '100vh', overflow: 'hidden', position: 'relative', fontFamily: 'monospace, system-ui, sans-serif', userSelect: 'none' }}>
       <canvas
         ref={canvasRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onWheel={handleWheel}
-        style={{ display: 'block', cursor: selectedToBuild ? 'crosshair' : 'grab', touchAction: 'none' }}
+        style={{ display: 'block', imageRendering: 'pixelated', cursor: selectedToBuild ? 'crosshair' : 'grab', touchAction: 'none' }}
       />
 
       {/* HUD Superior */}
@@ -478,9 +471,9 @@ export function App() {
         display: 'flex', justifyContent: 'space-between', alignItems: 'center', pointerEvents: 'none', gap: 8, flexWrap: 'wrap'
       }}>
         <div style={{
-          background: 'rgba(15, 23, 42, 0.9)', color: '#fff', padding: '10px 16px',
-          borderRadius: 14, display: 'flex', gap: 16, alignItems: 'center', boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
-          border: '2px solid #facc15', pointerEvents: 'auto'
+          background: 'rgba(15, 23, 42, 0.92)', color: '#fff', padding: '10px 16px',
+          borderRadius: 8, display: 'flex', gap: 16, alignItems: 'center', boxShadow: '0 4px 0 #090d16',
+          border: '3px solid #facc15', pointerEvents: 'auto'
         }}>
           <div style={{ fontWeight: 800, fontSize: 16, color: '#facc15' }}>PokéVilla</div>
           <div>⭐ Nv. <strong>{gameState.level}</strong> ({gameState.xp}/{gameState.level * 100} XP)</div>
@@ -491,7 +484,7 @@ export function App() {
         {readyCount > 0 && (
           <div style={{
             background: '#facc15', color: '#422006', fontWeight: 800, padding: '8px 14px',
-            borderRadius: 12, boxShadow: '0 4px 10px rgba(0,0,0,0.25)'
+            borderRadius: 8, border: '3px solid #713f12', boxShadow: '0 4px 0 #422006'
           }}>
             ¡{readyCount} {readyCount === 1 ? 'edificio listo' : 'edificios listos'} para cobrar!
           </div>
@@ -502,8 +495,8 @@ export function App() {
       {toast && (
         <div style={{
           position: 'absolute', top: 76, left: '50%', transform: 'translateX(-50%)',
-          background: '#1e293b', color: '#f8fafc', padding: '8px 18px', borderRadius: 999,
-          fontWeight: 600, fontSize: 14, boxShadow: '0 4px 14px rgba(0,0,0,0.35)', border: '1px solid #475569'
+          background: '#1e293b', color: '#f8fafc', padding: '8px 18px', borderRadius: 8,
+          fontWeight: 700, fontSize: 14, boxShadow: '0 4px 0 #090d16', border: '2px solid #94a3b8'
         }}>
           {toast}
         </div>
@@ -513,13 +506,13 @@ export function App() {
       {selectedToBuild && (
         <div style={{
           position: 'absolute', bottom: 90, left: '50%', transform: 'translateX(-50%)',
-          background: '#0f172a', color: '#fff', padding: '10px 18px', borderRadius: 14,
-          display: 'flex', gap: 12, alignItems: 'center', border: '2px solid #38bdf8'
+          background: '#0f172a', color: '#fff', padding: '10px 18px', borderRadius: 8,
+          display: 'flex', gap: 12, alignItems: 'center', border: '3px solid #38bdf8'
         }}>
           <span>Haz clic en el césped para colocar: <strong>{selectedToBuild.name}</strong></span>
           <button
             onClick={() => setSelectedToBuild(null)}
-            style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: 8, padding: '6px 12px', cursor: 'pointer', fontWeight: 700 }}
+            style={{ background: '#ef4444', color: '#fff', border: '2px solid #fff', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', fontWeight: 700 }}
           >
             Cancelar
           </button>
@@ -533,9 +526,9 @@ export function App() {
         <button
           onClick={() => setShopOpen((o) => !o)}
           style={{
-            background: '#ef4444', color: '#fff', border: '3px solid #fff', borderRadius: 16,
+            background: '#ef4444', color: '#fff', border: '3px solid #fff', borderRadius: 10,
             padding: '12px 20px', fontSize: 16, fontWeight: 800, cursor: 'pointer',
-            boxShadow: '0 6px 16px rgba(0,0,0,0.35)'
+            boxShadow: '0 4px 0 #7f1d1d'
           }}
         >
           {shopOpen ? 'Cerrar Tienda' : '🏗️ Construir'}
@@ -546,9 +539,9 @@ export function App() {
       {shopOpen && (
         <div style={{
           position: 'absolute', bottom: 82, left: 16, right: 16,
-          background: 'rgba(15, 23, 42, 0.95)', borderRadius: 18, padding: 16,
-          border: '2px solid #38bdf8', display: 'flex', gap: 12, overflowX: 'auto',
-          boxShadow: '0 8px 24px rgba(0,0,0,0.45)'
+          background: 'rgba(15, 23, 42, 0.96)', borderRadius: 10, padding: 16,
+          border: '3px solid #38bdf8', display: 'flex', gap: 12, overflowX: 'auto',
+          boxShadow: '0 6px 0 #090d16'
         }}>
           {BUILDING_CATALOG.map((item) => {
             const canAfford =
@@ -558,9 +551,9 @@ export function App() {
               <div
                 key={item.id}
                 style={{
-                  minWidth: 210, background: '#1e293b', borderRadius: 14, padding: 12,
+                  minWidth: 210, background: '#1e293b', borderRadius: 8, padding: 12,
                   color: '#f8fafc', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                  border: '1px solid #334155'
+                  border: '2px solid #475569'
                 }}
               >
                 <div>
@@ -577,7 +570,7 @@ export function App() {
                     setShopOpen(false);
                   }}
                   style={{
-                    marginTop: 10, padding: '8px 12px', borderRadius: 10, border: 'none',
+                    marginTop: 10, padding: '8px 12px', borderRadius: 6, border: '2px solid #0f172a',
                     background: canAfford ? '#22c55e' : '#475569', color: '#fff',
                     fontWeight: 800, cursor: canAfford ? 'pointer' : 'not-allowed'
                   }}
